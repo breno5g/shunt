@@ -1,0 +1,41 @@
+[project]
+name = "alfandega"
+version = "0.5.0"
+description = "Proxy de depuração HTTP/HTTPS com interface GTK4 nativa, sobre o mitmproxy"
+requires-python = ">=3.12"
+# PyGObject (GTK4 + libadwaita) vem do sistema: python-gobject, gtk4, libadwaita.
+dependencies = ["mitmproxy>=12"]
+
+[dependency-groups]
+dev = ["pytest", "ruff", "pyright", "pygobject-stubs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+python_classes = ["Describe*"]
+markers = [
+    "gui: abre a janela real; precisa de um display (rode com -m gui)",
+    "charles: compara com o Charles de verdade; precisa de CHARLES_BIN e CHARLES_BASE_CONFIG",
+]
+addopts = "-m 'not gui and not charles'"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # textos em português usam "–", "›" etc. de propósito
+
+[tool.ruff.lint.per-file-ignores]
+# Os padrões são dataclasses congeladas (imutáveis), embrulhadas em schema.opt.
+"alfandega/core/settings.py" = ["RUF009"]
+
+[tool.pyright]
+include = ["alfandega", "tests"]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.14"
+typeCheckingMode = "standard"
+reportMissingModuleSource = "none"

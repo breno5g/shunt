@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependências do sistema (GTK4, libadwaita, PyGObject, display virtual)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 xvfb openssl
+      - uses: astral-sh/setup-uv@v5
+      - name: Ambiente
+        run: |
+          uv venv --python /usr/bin/python3 --system-site-packages .venv
+          uv pip install --python .venv/bin/python mitmproxy pytest ruff pyright pygobject-stubs
+          uv pip uninstall --python .venv/bin/python pygobject || true
+      - name: Formatação e lint
+        run: |
+          .venv/bin/ruff format --check .
+          .venv/bin/ruff check .
+      - name: Tipos
+        run: .venv/bin/pyright
+      - name: Testes
+        run: .venv/bin/python -m pytest -q
+      - name: Testes da janela
+        run: xvfb-run -a .venv/bin/python -m pytest -q -m gui
