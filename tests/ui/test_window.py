@@ -1,0 +1,660 @@
+"""Abre a janela real e percorre os fluxos principais.
+
+Precisa de um display, então só roda com `pytest -m gui` (no CI, sob xvfb).
+"""
+
+import base64
+import http.client
+import http.server
+import socket
+import struct
+import threading
+from collections.abc import Callable, Iterator
+from dataclasses import fields, replace
+from pathlib import Path
+from typing import ClassVar
+
+import pytest
+
+gi = pytest.importorskip("gi")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from google.protobuf import descriptor_pb2  # noqa: E402
+
+from alfandega.core.location import Location  # noqa: E402
+from alfandega.core.settings import AutoSave, Highlight, Protobuf, Settings, View  # noqa: E402
+from alfandega.observability import RecentProblems  # noqa: E402
+from alfandega.ui import window as window_module  # noqa: E402
+from alfandega.ui.detail import TREE_VIEW  # noqa: E402
+from alfandega.ui.forms import dataclass_form  # noqa: E402
+from alfandega.ui.window import Window  # noqa: E402
+
+from ..core.test_settings import FULL  # noqa: E402
+
+pytestmark = pytest.mark.gui
+
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
+
+
+class _Origin(http.server.BaseHTTPRequestHandler):
+    seen: ClassVar[list[str]] = []
+    posted: ClassVar[list[bytes]] = []
+
+    def do_GET(self) -> None:
+        self.seen.append(self.path)
+        if self.path == "/img.png":
+            body, content_type = PNG, "image/png"
+        elif self.path == "/api/dois":
+            body, content_type = b'{"ok":true,"segredo":"abacaxi"}', "application/json"
+        else:
+            body, content_type = b'{"ok":true}', "application/json"
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self) -> None:
+        self.posted.append(self.rfile.read(int(self.headers["Content-Length"])))
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+def _serve() -> str:
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Origin)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{server.server_port}"
+
+
+statuses: list[int] = []
+proxy_port = 0
+
+
+def _get(url: str) -> None:
+    def go() -> None:
+        client = http.client.HTTPConnection("127.0.0.1", proxy_port, timeout=10)
+        client.request("GET", url)
+        response = client.getresponse()
+        response.read()
+        statuses.append(response.status)
+
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _text(view: object) -> str:
+    return view.get_buffer().props.text  # type: ignore[attr-defined]
+
+
+def _close_dialog(win: Window) -> None:
+    dialog = win.get_visible_dialog()
+    assert dialog is not None, "nenhum diálogo abriu"
+    dialog.force_close()
+
+
+def _drive(
+    steps: Callable[[Window], Iterator[None]],
+    tmp_path: Path,
+    session_file: Path | None = None,
+    start_throttling: bool = False,
+) -> None:
+    """Roda `steps` dentro do laço do GTK; cada `yield` deixa a interface processar."""
+    global proxy_port
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        proxy_port = probe.getsockname()[1]
+    failure: list[BaseException] = []
+    app = Adw.Application(
+        application_id="io.github.alfandega.Tests", flags=Gio.ApplicationFlags.NON_UNIQUE
+    )
+
+    def activate(app: Adw.Application) -> None:
+        win = Window(
+            app,
+            "127.0.0.1",
+            proxy_port,
+            RecentProblems(),
+            tmp_path / "alfandega.log",
+            session_file,
+            start_throttling,
+        )
+        win.present()
+        script = steps(win)
+
+        def tick() -> bool:
+            try:
+                next(script)
+                return True
+            except StopIteration:
+                pass
+            except BaseException as error:
+                failure.append(error)
+            win.close()
+            return False
+
+        GLib.timeout_add(350, tick)
+
+    app.connect("activate", activate)
+    app.run(None)
+    if failure:
+        raise failure[0]
+
+
+@pytest.fixture(autouse=True)
+def isolated_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(window_module, "CONFIG_PATH", tmp_path / "config.json")
+    _Origin.seen = []
+    _Origin.posted = []
+    statuses.clear()
+
+
+def test_every_settings_page_reads_back_what_it_shows() -> None:
+    for spec in fields(Settings):
+        section = getattr(FULL, spec.name)
+        _form, read = dataclass_form(section)
+        assert read() == section, spec.name
+
+
+def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
+    a, b = _serve(), _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        browser, detail = win.browser, win.detail
+        _get(f"{a}/um")
+        yield
+        _get(f"{a}/api/dois")
+        yield
+        _get(f"{b}/img.png")
+        yield
+        assert len(browser.items) == 3
+        hosts = [node.name for node in browser._root.child_nodes()]
+        assert hosts == [a, b]
+        assert [n.name for n in browser._root.folders[a].child_nodes()] == ["um", "api"]
+
+        api = next(i for i, item in browser.items.items() if item.row.path == "/api/dois")
+        browser.select(api)  # abre host › api › dois na árvore
+        yield
+        current = browser.current()
+        assert current is not None and current.id == api
+        assert "200 OK" in _text(detail.overview) and "Espera" in _text(detail.overview)
+        assert '"segredo": "abacaxi"' in _text(detail.pretty)
+        detail.select_view(TREE_VIEW)
+        yield
+        assert detail.pretty_stack.get_visible_child_name() == "tree"
+        assert detail.tree.visible_names()[1:] == ["ok", "segredo"]
+        detail.select_view("auto")
+        yield
+
+        host_position = browser._tree_position(browser._root.folders[a])
+        assert host_position is not None
+        browser.tree_selection.set_selected(host_position)
+        yield
+        assert browser.current() is None and len(browser.selected_rows()) == 2
+        assert "Requisições    2" in _text(detail.overview)
+
+        browser.stack.set_visible_child_name("sequence")
+        yield
+        assert [row.path for row in browser.visible_rows()] == ["/um", "/api/dois", "/img.png"]
+        browser.search.set_text("~bs abacaxi")
+        yield
+        yield
+        assert [row.path for row in browser.visible_rows()] == ["/api/dois"]
+        browser.search.set_text("~naoexiste")
+        yield
+        assert browser.search.has_css_class("error")
+        browser.search.set_text("image/png")
+        yield
+        yield
+        assert [row.path for row in browser.visible_rows()] == ["/img.png"]
+        assert not browser.search.has_css_class("error")
+
+        image = next(i for i, item in browser.items.items() if item.row.path == "/img.png")
+        browser.select(image)
+        yield
+        assert detail.pretty_stack.get_visible_child_name() == "image"
+        detail.select_view("hex dump")
+        yield
+        assert detail.pretty_stack.get_visible_child_name() == "text"
+        assert "89 50 4e 47" in _text(detail.pretty)
+        detail.view_dropdown.set_selected(0)
+        browser.search.set_text("")
+        yield
+        yield
+
+        win._save_notes("investigar")
+        yield
+        assert browser.items[image].notes == "investigar"
+
+        win.apply_settings(
+            replace(
+                win.settings,
+                view=View(
+                    focused=(Location(host="127.0.0.1", port=a.rsplit(":", 1)[1]),),
+                    highlights=(Highlight(Location(path="/api/*"), color="verde"),),
+                ),
+            )
+        )
+        yield
+        yield
+        assert list(browser.items[api].css_classes) == ["hl-verde"]
+        assert [node.name for node in browser._root.child_nodes()] == [a, "Outros hosts"]
+        browser.only_focused.set_active(True)
+        yield
+        yield
+        assert [row.path for row in browser.visible_rows()] == ["/um", "/api/dois"]
+        browser.only_focused.set_active(False)
+        yield
+
+        browser.selection.select_item(0, True)
+        browser.selection.select_item(1, False)
+        yield
+        compare = win.lookup_action("compare")
+        assert compare is not None and compare.get_enabled()
+        win.actions.compare()
+        yield
+        _close_dialog(win)
+        yield
+        win.actions.clear_others()
+        yield
+        assert len(browser.items) == 2
+        win.actions.remove_selected()
+        yield
+        assert len(browser.items) == 0 and browser._root.child_nodes() == []
+
+    _drive(steps, tmp_path)
+
+
+def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
+    origin = _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        browser, detail = win.browser, win.detail
+        browser.stack.set_visible_child_name("sequence")
+        _get(f"{origin}/api/x?id=1&debug=0")
+        yield
+        yield
+        first = next(iter(browser.items))
+        browser.select(first)
+        yield
+
+        # Tabelas editam partes do texto bruto.
+        editor = detail.request
+        editor.stack.set_visible_child_name("query")
+        yield
+        assert editor._tables["query"].pairs() == [("id", "1"), ("debug", "0")]
+        editor._write_part("query", [("id", "2")])
+        assert f"GET {origin}/api/x?id=2 HTTP/1.1" in editor.text()
+        editor._write_part("cookies", [("sessao", "roubada")])
+        assert "Cookie: sessao=roubada" in editor.text()
+        editor.stack.set_visible_child_name("headers")
+        yield
+        assert ("Cookie", "sessao=roubada") in editor._tables["headers"].pairs()
+        detail.response._format_json()
+        assert '{\n  "ok": true\n}' in detail.response.text()
+
+        win._replay()
+        yield
+        yield
+        assert _Origin.seen[-1] == "/api/x?id=2"
+
+        # Breakpoint por localização, criado a partir da requisição.
+        win.actions.break_here()
+        yield
+        assert len(win.settings.breakpoints.items) == 1
+        assert '"breakpoints"' in (tmp_path / "config.json").read_text()
+        seen = len(_Origin.seen)
+        _get(f"{origin}/api/x?id=9")
+        yield
+        yield
+        paused = browser.current()
+        assert paused and paused.intercepted and win.resume_button.get_sensitive()
+        assert detail.stack.get_visible_child_name() == "request"
+        assert len(_Origin.seen) == seen
+        detail.request.buffer.set_text(detail.request.text().replace("id=9", "id=editado"))
+        win._resume()
+        yield
+        yield
+        assert _Origin.seen[-1] == "/api/x?id=editado"
+        assert detail.stack.get_visible_child_name() == "response"  # pausou também na resposta
+        win._resume()
+        yield
+
+        breakpoints_toggle = next(b for b, _ in win.toggles if b.get_label() == "Breakpoints")
+        breakpoints_toggle.set_active(False)
+        yield
+        assert not win.settings.breakpoints.enabled
+        statuses.clear()
+        _get(f"{origin}/api/x?id=livre")
+        yield
+        yield
+        assert statuses == [200]
+
+        win.actions.block_host()
+        yield
+        statuses.clear()
+        _get(f"{origin}/bloqueada")
+        yield
+        yield
+        assert statuses == [403]
+
+        for opener in (
+            win._open_settings,
+            win._open_compose,
+            win.actions.open_repeat,
+            win._open_error_log,
+            win.actions.map_remote_here,
+        ):
+            opener()
+            yield
+            _close_dialog(win)
+            yield
+
+        total = len(browser.items)
+        saved = win.engine.save_session(tmp_path / "sessao.har")
+        win.clear()
+        yield
+        assert len(browser.items) == 0
+        assert win.engine.load_session(tmp_path / "sessao.har") == saved == total
+        yield
+        yield
+        assert len(browser.items) == total
+
+        detail.stack.set_visible_child_name("chart")
+        browser.select(next(iter(browser.items)))
+        yield
+        assert len(detail.chart._rows) == total
+
+        auto = AutoSave(enabled=True, directory=str(tmp_path / "auto"), clear_after_saving=True)
+        assert win.apply_settings(replace(win.settings, auto_save=auto)) is None
+        assert win.auto_save_timer != 0
+        win._auto_save()
+        yield
+        assert len(list((tmp_path / "auto").glob("alfandega-*.har"))) == 1
+        assert len(browser.items) == 0
+
+    _drive(steps, tmp_path)
+
+
+def test_sessions_columns_and_dialogs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(window_module, "PROFILES_DIRECTORY", tmp_path / "perfis")
+    origin = _serve()
+
+    def paths_in(win: Window, session: int) -> list[str]:
+        return sorted(item.row.path for item in win.sessions[session].items.values())
+
+    def steps(win: Window) -> Iterator[None]:
+        first = win.current_session()
+        _get(f"{origin}/um")
+        yield
+        yield
+        second = win.new_session("Outra")
+        win._show_session(second)
+        yield
+        assert win.current_session() == second and win.engine.active_session == second
+        _get(f"{origin}/dois")
+        yield
+        yield
+        assert (paths_in(win, first), paths_in(win, second)) == (["/um"], ["/dois"])
+
+        # Copiar de uma sessão e colar na outra.
+        win._show_session(first)
+        yield
+        win.browser.stack.set_visible_child_name("sequence")
+        win.browser.selection.select_item(0, True)
+        yield
+        win.actions.copy_flows()
+        win._show_session(second)
+        yield
+        win.actions.paste_flows()
+        yield
+        yield
+        assert paths_in(win, second) == ["/dois", "/um"]
+
+        win.clear()  # limpa só a sessão aberta
+        yield
+        assert (paths_in(win, first), paths_in(win, second)) == (["/um"], [])
+
+        win.tabs.close_page(win.tabs.get_page(win.sessions[second]))
+        yield
+        assert list(win.sessions) == [first] and win.engine.active_session == first
+
+        view = replace(win.settings.view, header_columns=("Host",), hidden_columns=("Notas",))
+        assert win.apply_settings(replace(win.settings, view=view)) is None
+        yield
+        yield
+        titles = win.browser.visible_column_titles()
+        assert titles[-1] == "Host" and "Notas" not in titles and "Caminho" in titles
+        assert list(next(iter(win.browser.items.values())).extra) == [
+            origin.removeprefix("http://")
+        ]
+
+        win.browser.select(next(iter(win.browser.items)))
+        yield
+        win.actions.reveal()
+        yield
+        assert win.browser.stack.get_visible_child_name() == "structure"
+        assert win.browser.current() is not None
+
+        for opener in (win._open_profiles, win._open_connections):
+            opener()
+            yield
+            _close_dialog(win)
+            yield
+
+        # Estrutura em ordem alfabética, e de volta à ordem de chegada.
+        for name in ("zebra", "abelha"):
+            _get(f"{origin}/{name}")
+            yield
+        yield
+        host = win.browser._root.folders[origin]
+        position = win.browser._tree_position(host)
+        assert position is not None
+        tree_row = win.browser.tree_model.get_row(position)
+        assert tree_row is not None
+        tree_row.set_expanded(True)
+        yield
+
+        def leaf_order() -> list[str]:
+            names = [node.name for node in host.child_nodes()]
+            rows = (win.browser.tree_model.get_row(i) for i in range(len(names) + 1))
+            shown = [row.get_item() for row in rows if row is not None]
+            return [node.name for node in shown if node is not host]  # type: ignore[union-attr]
+
+        assert leaf_order() == ["um", "zebra", "abelha"]
+        win.browser.sort_by_name.set_active(True)
+        yield
+        assert leaf_order() == ["abelha", "um", "zebra"]
+
+        # Outra máquina barrada: a faixa oferece liberar o endereço.
+        win._on_client_refused("192.168.0.7")
+        assert win.access_banner.get_revealed()
+        win._allow_refused_client()
+        yield
+        assert win.settings.proxy.allowed_clients == ("192.168.0.7",)
+        assert not win.access_banner.get_revealed()
+
+        win.refresh_detail()
+        win.detail.chart.export_png(tmp_path / "grafico.png")
+        assert (tmp_path / "grafico.png").read_bytes().startswith(b"\x89PNG")
+
+    _drive(steps, tmp_path)
+
+
+def test_opens_a_session_file_given_at_startup(tmp_path: Path) -> None:
+    origin = _serve()
+    saved = tmp_path / "salva.har"
+
+    def record(win: Window) -> Iterator[None]:
+        _get(f"{origin}/gravada")
+        yield
+        yield
+        assert win.engine.save_session(saved) == 1
+
+    _drive(record, tmp_path)
+
+    def reopened(win: Window) -> Iterator[None]:
+        yield
+        yield
+        assert win.tabs.get_n_pages() == 2 and win.settings.throttle.enabled
+        assert [item.row.path for item in win.browser.items.values()] == ["/gravada"]
+        assert not window_module.settings_store.load(window_module.CONFIG_PATH).throttle.enabled
+
+    _drive(reopened, tmp_path, session_file=saved, start_throttling=True)
+
+
+class DescribeInstallRootCertificate:
+    PEM = "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----\n" + (
+        "-----BEGIN CERTIFICATE-----\nc\n-----END CERTIFICATE-----\n"
+    )
+
+    def test_replaces_the_ca_and_drops_the_derived_files(self, tmp_path: Path) -> None:
+        directory = tmp_path / "ca"
+        directory.mkdir()
+        (directory / "mitmproxy-ca-cert.pem").write_text("antigo")
+        (directory / "outro.txt").write_text("fica")
+        source = tmp_path / "time.pem"
+        source.write_text(self.PEM)
+
+        window_module.install_root_certificate(source, directory)
+
+        installed = directory / "mitmproxy-ca.pem"
+        assert installed.read_text() == self.PEM and installed.stat().st_mode & 0o777 == 0o600
+        assert sorted(path.name for path in directory.iterdir()) == [
+            "mitmproxy-ca.pem",
+            "outro.txt",
+        ]
+
+    @pytest.mark.parametrize("content", ["", "-----BEGIN CERTIFICATE-----\nsó o certificado"])
+    def test_refuses_a_file_without_key_and_certificate(self, tmp_path: Path, content: str) -> None:
+        directory = tmp_path / "ca"
+        directory.mkdir()
+        (directory / "mitmproxy-ca.pem").write_text("atual")
+        source = tmp_path / "ruim.pem"
+        source.write_text(content)
+        with pytest.raises(ValueError, match="chave privada"):
+            window_module.install_root_certificate(source, directory)
+        assert (directory / "mitmproxy-ca.pem").read_text() == "atual"
+
+
+def test_a_file_that_cannot_be_opened_leaves_no_empty_session(tmp_path: Path) -> None:
+    broken = tmp_path / "quebrada.chlsj"
+    broken.write_text("isto não é uma sessão")
+
+    def steps(win: Window) -> Iterator[None]:
+        win._load_session_file(broken)
+        yield
+        yield
+        assert win.tabs.get_n_pages() == 1 and len(win.sessions) == 1
+
+    _drive(steps, tmp_path)
+
+
+def _post(url: str, body: bytes, content_type: str) -> None:
+    def go() -> None:
+        client = http.client.HTTPConnection("127.0.0.1", proxy_port, timeout=10)
+        client.request("POST", url, body=body, headers={"Content-Type": content_type})
+        client.getresponse().read()
+
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _widgets(root: Gtk.Widget, kind: type[Gtk.Widget]) -> list[Gtk.Widget]:
+    found, child = [], root.get_first_child()
+    while child is not None:
+        if isinstance(child, kind):
+            found.append(child)
+        found.extend(_widgets(child, kind))
+        child = child.get_next_sibling()
+    return found
+
+
+def _confirm_dialog(win: Window) -> None:
+    """Clica no botão principal (o "Aplicar"/"OK") do diálogo aberto."""
+    dialog = win.get_visible_dialog()
+    assert dialog is not None, "nenhum diálogo abriu"
+    button = next(b for b in _widgets(dialog, Gtk.Button) if b.has_css_class("suggested-action"))
+    button.emit("clicked")
+
+
+def test_edits_a_protobuf_body_at_a_breakpoint(tmp_path: Path) -> None:
+    file = descriptor_pb2.FileDescriptorProto(name="loja.proto", package="loja")
+    message = file.message_type.add(name="Pedido")
+    message.field.add(name="id", number=1, type=3, label=1)
+    descriptor = tmp_path / "loja.desc"
+    descriptor.write_bytes(descriptor_pb2.FileDescriptorSet(file=[file]).SerializeToString())
+    origin = _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        settings = replace(win.settings, protobuf=Protobuf(descriptors=(str(descriptor),)))
+        assert win.apply_settings(settings) is None
+        win.breakpoint_entry.set_text("~q")
+        win.breakpoint_entry.emit("activate")
+        content_type = "application/x-protobuf; messageType=loja.Pedido"
+        _post(f"{origin}/pedido", b"\x08\x2a", content_type)  # id=42
+        yield
+        yield
+        assert win.browser.current() is not None and win.release_button.get_sensitive()
+
+        win._edit_body(win.detail.request)
+        yield
+        dialog = win.get_visible_dialog()
+        assert dialog is not None
+        view = _widgets(dialog, Gtk.TextView)[0]
+        assert isinstance(view, Gtk.TextView)
+        assert view.get_buffer().props.text == "id: 42\n"
+        view.get_buffer().set_text("id: 7")
+        _confirm_dialog(win)
+        yield
+        assert win.detail.request.body_override == b"\x08\x07"
+        assert "corpo binário editado: 2 bytes" in win.detail.request.text()
+        win._resume()
+        yield
+        yield
+        assert _Origin.posted == [b"\x08\x07"]
+
+        # "Sem editar" libera a segunda requisição como veio, mesmo com edições no editor.
+        _post(f"{origin}/pedido", b"\x08\x2a", content_type)
+        yield
+        yield
+        win.detail.request.buffer.set_text("lixo que não deve ir")
+        win.release_button.emit("clicked")
+        yield
+        yield
+        assert _Origin.posted == [b"\x08\x07", b"\x08\x2a"]
+
+    _drive(steps, tmp_path)
+
+
+def test_edits_an_amf_body_at_a_breakpoint(tmp_path: Path) -> None:
+    def packet(number: float) -> bytes:
+        envelope = b"\x00\x00\x00\x00\x00\x01\x00\x04alvo\x00\x02/1\xff\xff\xff\xff"
+        return envelope + b"\x00" + struct.pack(">d", number)
+
+    origin = _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        win.breakpoint_entry.set_text("~q")
+        win.breakpoint_entry.emit("activate")
+        _post(f"{origin}/gateway", packet(42.0), "application/x-amf")
+        yield
+        yield
+        win._edit_body(win.detail.request)
+        yield
+        dialog = win.get_visible_dialog()
+        assert dialog is not None
+        entries = [e for e in _widgets(dialog, Gtk.Entry) if isinstance(e, Gtk.Entry)]
+        values = [entry for entry in entries if entry.get_text() == "42.0"]
+        assert len(values) == 1
+        values[0].set_text("7")
+        _confirm_dialog(win)
+        yield
+        win._resume()
+        yield
+        yield
+        assert _Origin.posted == [packet(7.0)]
+
+    _drive(steps, tmp_path)

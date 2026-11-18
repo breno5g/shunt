@@ -1,0 +1,315 @@
+"""Painel de detalhes de uma requisição: visão geral, editores, visualização, notas."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import replace
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+from ..core import http_text  # noqa: E402
+from ..core.amf import amf_tree  # noqa: E402
+from ..core.body_tree import body_tree  # noqa: E402
+from ..core.http_text import MessageText, Pair  # noqa: E402
+from ..proxy.engine import FlowDetail, Side  # noqa: E402
+from .chart import TimelineChart  # noqa: E402
+from .forms import scrolled, text_view  # noqa: E402
+from .tree_view import BodyTreeView  # noqa: E402
+
+TREE_VIEW = "árvore (JSON/XML/AMF)"
+# shortcut: a árvore AMF é montada na thread da interface (uns 0,5 s por MB); acima
+# disto fica só o aviso. Montar em segundo plano se pacotes grandes aparecerem de verdade.
+MAX_AMF_TREE_BYTES = 1_000_000
+PartReader = Callable[[MessageText], list[Pair]]
+PartWriter = Callable[[MessageText, list[Pair]], MessageText]
+
+
+def _with_headers(message: MessageText, pairs: list[Pair]) -> MessageText:
+    return MessageText(message.first_line, tuple(pairs), message.body)
+
+
+HEADERS_PART: tuple[str, str, PartReader, PartWriter] = (
+    "headers",
+    "Cabeçalhos",
+    lambda message: list(message.headers),
+    _with_headers,
+)
+REQUEST_PARTS = (
+    HEADERS_PART,
+    ("query", "Query", http_text.query_pairs, http_text.with_query),
+    ("cookies", "Cookies", http_text.cookie_pairs, http_text.with_cookies),
+    ("form", "Formulário", http_text.form_pairs, http_text.with_form),
+)
+
+
+class PairTable(Gtk.Box):
+    """Tabela editável de pares nome/valor; chama `on_change` a cada edição."""
+
+    def __init__(self, on_change: Callable[[list[Pair]], None]) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6)
+        self._on_change = on_change
+        self._loading = False
+        self._entries: list[tuple[Gtk.Entry, Gtk.Entry]] = []
+        self._rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        add = Gtk.Button(label="Adicionar", halign=Gtk.Align.START, margin_start=6)
+        add.connect("clicked", lambda _b: self._add_row("", "", notify=True))
+        self.append(scrolled(self._rows))
+        self.append(add)
+
+    def set_pairs(self, pairs: list[Pair]) -> None:
+        self._loading = True
+        self._rows.remove_all()
+        self._entries.clear()
+        for name, value in pairs:
+            self._add_row(name, value, notify=False)
+        self._loading = False
+
+    def pairs(self) -> list[Pair]:
+        return [
+            (name.get_text(), value.get_text()) for name, value in self._entries if name.get_text()
+        ]
+
+    def _changed(self, *_: object) -> None:
+        if not self._loading:
+            self._on_change(self.pairs())
+
+    def _add_row(self, name: str, value: str, notify: bool) -> None:
+        box = Gtk.Box(spacing=6, margin_top=2, margin_bottom=2, margin_start=6, margin_end=6)
+        name_entry = Gtk.Entry(text=name, placeholder_text="nome", width_chars=24)
+        value_entry = Gtk.Entry(text=value, placeholder_text="valor", hexpand=True)
+        remove = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"])
+        entries = (name_entry, value_entry)
+        self._entries.append(entries)
+        for widget in (name_entry, value_entry, remove):
+            box.append(widget)
+        self._rows.append(box)
+        name_entry.connect("changed", self._changed)
+        value_entry.connect("changed", self._changed)
+
+        def on_remove(_button: Gtk.Button) -> None:
+            self._entries.remove(entries)
+            row = box.get_parent()
+            if row is not None:
+                self._rows.remove(row)
+            self._changed()
+
+        remove.connect("clicked", on_remove)
+        if notify:
+            name_entry.grab_focus()
+
+
+class MessageEditor(Gtk.Box):
+    """Editor de uma mensagem: texto bruto, mais tabelas que editam partes dele."""
+
+    def __init__(
+        self,
+        parts: tuple[tuple[str, str, PartReader, PartWriter], ...],
+        toast: Callable[[str], None],
+        on_edit_body: Callable[[MessageEditor], None],
+    ) -> None:
+        """`on_edit_body` abre o editor estruturado de corpos binários (AMF, Protobuf)."""
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self._toast = toast
+        self.body_override: bytes | None = None
+        """Corpo binário editado: vai no lugar do original ao continuar ou reenviar."""
+        self._parts = {name: (read, write) for name, _, read, write in parts}
+        self._tables: dict[str, PairTable] = {}
+        self.view = text_view()
+        self.buffer = self.view.get_buffer()
+        self.stack = Gtk.Stack()
+        self.stack.add_titled(scrolled(self.view), "raw", "Bruto")
+        for name, title, _, _ in parts:
+            self._tables[name] = PairTable(lambda pairs, part=name: self._write_part(part, pairs))
+            self.stack.add_titled(self._tables[name], name, title)
+        self.stack.connect("notify::visible-child-name", lambda *_: self._load_table())
+        format_json = Gtk.Button(label="Formatar JSON", tooltip_text="Reindenta o corpo")
+        format_json.connect("clicked", lambda _b: self._format_json())
+        edit_body = Gtk.Button(
+            label="Editar corpo…", tooltip_text="Edita corpos binários AMF ou Protobuf por campo"
+        )
+        edit_body.connect("clicked", lambda _b: on_edit_body(self))
+        bar = Gtk.Box(spacing=6, margin_start=6, margin_end=6, margin_bottom=6)
+        bar.append(Gtk.StackSwitcher(stack=self.stack, hexpand=True, halign=Gtk.Align.START))
+        bar.append(edit_body)
+        bar.append(format_json)
+        self.append(bar)
+        self.append(self.stack)
+
+    def text(self) -> str:
+        return self.buffer.props.text
+
+    def set_text(self, text: str) -> None:
+        self.buffer.set_text(text)
+        self.buffer.set_modified(False)
+        self.body_override = None
+        self._load_table()
+
+    def content_type(self) -> str:
+        try:
+            return http_text.parse(self.text()).header("Content-Type")
+        except ValueError:
+            return ""
+
+    def set_body_override(self, body: bytes) -> None:
+        """Guarda o corpo binário editado e mostra no texto bruto que ele vai substituir o atual."""
+        marker = f"<corpo binário editado: {len(body)} bytes; vai assim ao continuar ou reenviar>"
+        if self._edit(lambda message: replace(message, body=marker)):
+            self.body_override = body
+
+    def _edit(self, change: Callable[[MessageText], MessageText]) -> bool:
+        try:
+            changed = change(http_text.parse(self.text())).render()
+        except ValueError as error:
+            self._toast(str(error))
+            return False
+        if changed != self.text():
+            self.buffer.set_text(changed)  # set_text marca o buffer como modificado
+        return True
+
+    def _write_part(self, part: str, pairs: list[Pair]) -> None:
+        self._edit(lambda message: self._parts[part][1](message, pairs))
+
+    def _format_json(self) -> None:
+        if self._edit(http_text.with_pretty_json):
+            self.stack.set_visible_child_name("raw")
+
+    def _load_table(self) -> None:
+        part = self.stack.get_visible_child_name()
+        if part not in self._parts or not self.text():
+            return
+        try:
+            self._tables[part].set_pairs(self._parts[part][0](http_text.parse(self.text())))
+        except ValueError as error:
+            self._toast(f"Corrija o texto bruto antes de usar a tabela: {error}")
+            self.stack.set_visible_child_name("raw")
+
+
+class DetailPanel(Gtk.Box):
+    """Abas de detalhe. `on_view_changed` pede uma nova leitura; `on_save_notes` grava a nota."""
+
+    def __init__(
+        self,
+        view_names: list[str],
+        on_view_changed: Callable[[], None],
+        on_save_notes: Callable[[str], None],
+        toast: Callable[[str], None],
+        on_edit_body: Callable[[MessageEditor], None] = lambda editor: None,
+    ) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        # A árvore é feita aqui na interface; os outros formatos vêm do motor.
+        self._view_names = [*view_names[:1], TREE_VIEW, *view_names[1:]]
+        self.tree = BodyTreeView()
+        self.overview = text_view(editable=False)
+        self.request = MessageEditor(REQUEST_PARTS, toast, on_edit_body)
+        self.response = MessageEditor((HEADERS_PART,), toast, on_edit_body)
+        self.pretty = text_view(editable=False)
+        self.picture = Gtk.Picture(can_shrink=True, vexpand=True)
+        self.websocket = text_view(editable=False)
+        self.notes = text_view()
+
+        self.side_dropdown = Gtk.DropDown.new_from_strings(["Resposta", "Requisição"])
+        self.view_dropdown = Gtk.DropDown.new_from_strings(self._view_names)
+        pretty_controls = Gtk.Box(spacing=6, margin_start=6, margin_end=6, margin_bottom=6)
+        for dropdown in (self.side_dropdown, self.view_dropdown):
+            dropdown.connect("notify::selected", lambda *_: on_view_changed())
+            pretty_controls.append(dropdown)
+        self.pretty_stack = Gtk.Stack()
+        self.pretty_stack.add_named(scrolled(self.pretty), "text")
+        self.pretty_stack.add_named(self.picture, "image")
+        self.pretty_stack.add_named(self.tree, "tree")
+        pretty_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        pretty_page.append(pretty_controls)
+        pretty_page.append(self.pretty_stack)
+
+        save_notes = Gtk.Button(label="Salvar nota", halign=Gtk.Align.END, margin_end=6)
+        save_notes.connect("clicked", lambda _b: on_save_notes(self.notes.get_buffer().props.text))
+        self.chart = TimelineChart()
+        notes_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
+        notes_page.append(scrolled(self.notes))
+        notes_page.append(save_notes)
+
+        self.stack = Gtk.Stack()
+        for name, title, page in (
+            ("overview", "Visão geral", scrolled(self.overview)),
+            ("request", "Requisição", self.request),
+            ("response", "Resposta", self.response),
+            ("pretty", "Visualização", pretty_page),
+            ("websocket", "WebSocket", scrolled(self.websocket)),
+            ("notes", "Notas", notes_page),
+            ("chart", "Gráfico", scrolled(self.chart)),
+        ):
+            self.stack.add_titled(page, name, title)
+        self.switcher = Gtk.StackSwitcher(stack=self.stack)
+        self.append(self.stack)
+
+    def view(self) -> str:
+        """O formato a pedir ao motor ("auto" enquanto a árvore estiver escolhida)."""
+        chosen = self._view_names[self.view_dropdown.get_selected()]
+        return "auto" if chosen == TREE_VIEW else chosen
+
+    def select_view(self, name: str) -> None:
+        self.view_dropdown.set_selected(self._view_names.index(name))
+
+    def side(self) -> Side:
+        return "response" if self.side_dropdown.get_selected() == 0 else "request"
+
+    def display(self, detail: FlowDetail | None, keep_edits: bool, summary: str = "") -> None:
+        """Mostra `detail` (ou o resumo de uma pasta).
+
+        `keep_edits` preserva as edições que ainda não foram enviadas.
+        """
+        self.overview.get_buffer().set_text(detail.overview if detail else summary)
+        self.pretty.get_buffer().set_text(detail.pretty if detail else "")
+        self.websocket.get_buffer().set_text(detail.websocket if detail else "")
+        for editor, text in (
+            (self.request, detail.request if detail else ""),
+            (self.response, detail.response if detail else ""),
+        ):
+            if not (keep_edits and editor.buffer.get_modified()):
+                editor.set_text(text)
+        notes = self.notes.get_buffer()
+        if not (keep_edits and notes.get_modified()):
+            notes.set_text(detail.notes if detail else "")
+            notes.set_modified(False)
+        self._show_image(detail.image if detail else b"")
+        if detail and self._view_names[self.view_dropdown.get_selected()] == TREE_VIEW:
+            self._show_tree(detail)
+        if detail is None and summary:
+            self.stack.set_visible_child_name("overview")
+
+    def mark_sent(self) -> None:
+        """A edição foi aplicada: os editores voltam a acompanhar o estado do flow."""
+        self.request.buffer.set_modified(False)
+        self.response.buffer.set_modified(False)
+
+    def _show_tree(self, detail: FlowDetail) -> None:
+        text = detail.response if self.side() == "response" and detail.response else detail.request
+        problem = "O corpo não é JSON, XML nem AMF."
+        try:
+            if len(detail.amf) > MAX_AMF_TREE_BYTES:
+                raise ValueError("Pacote AMF grande demais para a árvore; use o formato hex dump.")
+            if detail.amf:
+                tree = amf_tree(detail.amf)
+            else:
+                message = http_text.parse(text)
+                tree = body_tree(message.body, message.header("Content-Type"))
+        except ValueError as error:
+            tree, problem = None, str(error)
+        self.tree.set_tree(tree)
+        if tree is None:
+            self.pretty.get_buffer().set_text(problem)
+        self.pretty_stack.set_visible_child_name("tree" if tree else "text")
+
+    def _show_image(self, image: bytes) -> None:
+        shows_response = self.side() == "response" and self.view() == "auto"
+        try:
+            texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(image)) if image else None
+        except GLib.Error:
+            texture = None  # formato que o GTK não decodifica: fica o texto
+        self.picture.set_paintable(texture)
+        has_image = bool(texture and shows_response)
+        self.pretty_stack.set_visible_child_name("image" if has_image else "text")
