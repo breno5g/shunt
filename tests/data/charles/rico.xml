@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE charles-session SYSTEM "https://www.charlesproxy.com/dtd/charles-session-1_2.dtd">
+
+<charles-session>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/2" protocol="https" host="api.exemplo.test" actualPort="-1" path="/busca" query="q=caf%C3%A9&amp;n=2" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:01.250-03:00" startTimeMillis="1795018201250" requestBeginTime="2026-11-18T13:10:01.283-03:00" requestBeginTimeMillis="1795018201283" requestTime="2026-11-18T13:10:01.285-03:00" requestTimeMillis="1795018201285" responseTime="2026-11-18T13:10:01.366-03:00" responseTimeMillis="1795018201366" endTime="2026-11-18T13:10:01.371-03:00" endTimeMillis="1795018201371" duration="101" dnsDuration="3" connectDuration="-10" sslDuration="20" requestDuration="2" responseDuration="5" latency="81" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /busca?q=caf%C3%A9&n=2 HTTP/2]]></first-line>
+<header>
+<name>Host</name>
+<value>api.exemplo.test</value></header>
+<header>
+<name>Accept</name>
+<value>*/*</value></header>
+<header>
+<name>User-Agent</name>
+<value>teste/1.0</value></header></headers></request>
+<response status="200" headers="0" body="0" mime-type="application/json" charset="utf-8">
+<headers>
+<first-line><![CDATA[HTTP/2 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>application/json; charset=utf-8</value></header>
+<header>
+<name>Content-Length</name>
+<value>15</value></header></headers>
+<body><![CDATA[{"itens":[1,2]}]]></body></response></transaction>
+<transaction status="COMPLETE" method="POST" protocolVersion="HTTP/1.1" protocol="http" host="exemplo.test" port="8080" actualPort="-1" path="/login" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:02.250-03:00" startTimeMillis="1795018202250" requestBeginTime="2026-11-18T13:10:02.283-03:00" requestBeginTimeMillis="1795018202283" requestTime="2026-11-18T13:10:02.285-03:00" requestTimeMillis="1795018202285" responseTime="2026-11-18T13:10:02.367-03:00" responseTimeMillis="1795018202367" endTime="2026-11-18T13:10:02.372-03:00" endTimeMillis="1795018202372" duration="102" dnsDuration="3" connectDuration="10" requestDuration="2" responseDuration="5" latency="82" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0" mime-type="application/x-www-form-urlencoded">
+<headers>
+<first-line><![CDATA[POST /login HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test:8080</value></header>
+<header>
+<name>Content-Type</name>
+<value>application/x-www-form-urlencoded</value></header>
+<header>
+<name>Content-Length</name>
+<value>27</value></header></headers>
+<body><![CDATA[usuario=ana&senha=s%C3%A9gredo]]></body></request>
+<response status="302" headers="0" body="0">
+<headers>
+<first-line><![CDATA[HTTP/1.1 302 Found]]></first-line>
+<header>
+<name>Location</name>
+<value>/painel</value></header>
+<header>
+<name>Content-Length</name>
+<value>0</value></header>
+<header>
+<name>Set-Cookie</name>
+<value>a=1; Path=/</value></header>
+<header>
+<name>Set-Cookie</name>
+<value>b=2; HttpOnly</value></header></headers>
+<body><![CDATA[]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="https" host="exemplo.test" actualPort="-1" path="/gzip-texto" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:03.250-03:00" startTimeMillis="1795018203250" requestBeginTime="2026-11-18T13:10:03.283-03:00" requestBeginTimeMillis="1795018203283" requestTime="2026-11-18T13:10:03.285-03:00" requestTimeMillis="1795018203285" responseTime="2026-11-18T13:10:03.368-03:00" responseTimeMillis="1795018203368" endTime="2026-11-18T13:10:03.373-03:00" endTimeMillis="1795018203373" duration="103" dnsDuration="3" connectDuration="-10" sslDuration="20" requestDuration="2" responseDuration="5" latency="83" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /gzip-texto HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header>
+<header>
+<name>Accept-Encoding</name>
+<value>gzip</value></header></headers></request>
+<response status="200" headers="0" body="0" mime-type="application/json" contentEncoding="gzip">
+<headers>
+<first-line><![CDATA[HTTP/1.1 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>application/json</value></header>
+<header>
+<name>Content-Encoding</name>
+<value>gzip</value></header>
+<header>
+<name>Content-Length</name>
+<value>56</value></header></headers>
+<body><![CDATA[{"comprimido": true, "texto": "abcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabc"}]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="https" host="exemplo.test" actualPort="-1" path="/gzip-b64" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:04.250-03:00" startTimeMillis="1795018204250" requestBeginTime="2026-11-18T13:10:04.283-03:00" requestBeginTimeMillis="1795018204283" requestTime="2026-11-18T13:10:04.285-03:00" requestTimeMillis="1795018204285" responseTime="2026-11-18T13:10:04.369-03:00" responseTimeMillis="1795018204369" endTime="2026-11-18T13:10:04.374-03:00" endTimeMillis="1795018204374" duration="104" dnsDuration="3" connectDuration="-10" sslDuration="20" requestDuration="2" responseDuration="5" latency="84" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /gzip-b64 HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header>
+<header>
+<name>Accept-Encoding</name>
+<value>gzip</value></header></headers></request>
+<response status="200" headers="0" body="0" mime-type="application/json" contentEncoding="gzip">
+<headers>
+<first-line><![CDATA[HTTP/1.1 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>application/json</value></header>
+<header>
+<name>Content-Encoding</name>
+<value>gzip</value></header>
+<header>
+<name>Content-Length</name>
+<value>56</value></header></headers>
+<body encoding="base64"><![CDATA[H4sIAAAAAAAC/6tWSs7PLSjKzM1MyVeyUigpKk3VUVAqSa0oAXGVEpOSBwQp1QIAc4RR0pkAAAA=]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="https" host="exemplo.test" actualPort="-1" path="/img.png" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:05.250-03:00" startTimeMillis="1795018205250" requestBeginTime="2026-11-18T13:10:05.283-03:00" requestBeginTimeMillis="1795018205283" requestTime="2026-11-18T13:10:05.285-03:00" requestTimeMillis="1795018205285" responseTime="2026-11-18T13:10:05.370-03:00" responseTimeMillis="1795018205370" endTime="2026-11-18T13:10:05.375-03:00" endTimeMillis="1795018205375" duration="105" dnsDuration="3" connectDuration="-10" sslDuration="20" requestDuration="2" responseDuration="5" latency="85" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /img.png HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header></headers></request>
+<response status="200" headers="0" body="0" mime-type="image/png">
+<headers>
+<first-line><![CDATA[HTTP/1.1 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>image/png</value></header>
+<header>
+<name>Content-Length</name>
+<value>69</value></header></headers>
+<body encoding="base64"><![CDATA[iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="http" host="exemplo.test" actualPort="-1" path="/utf8" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:06.250-03:00" startTimeMillis="1795018206250" requestBeginTime="2026-11-18T13:10:06.283-03:00" requestBeginTimeMillis="1795018206283" requestTime="2026-11-18T13:10:06.285-03:00" requestTimeMillis="1795018206285" responseTime="2026-11-18T13:10:06.371-03:00" responseTimeMillis="1795018206371" endTime="2026-11-18T13:10:06.376-03:00" endTimeMillis="1795018206376" duration="106" dnsDuration="3" connectDuration="10" requestDuration="2" responseDuration="5" latency="86" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /utf8 HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header></headers></request>
+<response status="200" headers="0" body="0" mime-type="text/plain" charset="utf-8">
+<headers>
+<first-line><![CDATA[HTTP/1.1 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>text/plain; charset=utf-8</value></header></headers>
+<body><![CDATA[Olá, alfândega! ação — 日本語 €]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="http" host="exemplo.test" actualPort="-1" path="/latin1" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:07.250-03:00" startTimeMillis="1795018207250" requestBeginTime="2026-11-18T13:10:07.283-03:00" requestBeginTimeMillis="1795018207283" requestTime="2026-11-18T13:10:07.285-03:00" requestTimeMillis="1795018207285" responseTime="2026-11-18T13:10:07.372-03:00" responseTimeMillis="1795018207372" endTime="2026-11-18T13:10:07.377-03:00" endTimeMillis="1795018207377" duration="107" dnsDuration="3" connectDuration="10" requestDuration="2" responseDuration="5" latency="87" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /latin1 HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header></headers></request>
+<response status="200" headers="0" body="0" mime-type="text/plain" charset="ISO-8859-1">
+<headers>
+<first-line><![CDATA[HTTP/1.1 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>text/plain; charset=ISO-8859-1</value></header></headers>
+<body><![CDATA[OlÃ¡, alfÃ¢ndega! aÃ§Ã£o]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="http" host="exemplo.test" actualPort="-1" path="/sem-resposta" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:08.250-03:00" startTimeMillis="1795018208250" requestBeginTime="2026-11-18T13:10:08.283-03:00" requestBeginTimeMillis="1795018208283" requestTime="2026-11-18T13:10:08.285-03:00" requestTimeMillis="1795018208285" responseTime="2026-11-18T13:10:08.373-03:00" responseTimeMillis="1795018208373" endTime="2026-11-18T13:10:08.378-03:00" endTimeMillis="1795018208378" duration="108" dnsDuration="3" connectDuration="10" requestDuration="2" responseDuration="5" latency="88" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /sem-resposta HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header></headers></request>
+<response headers="0" body="0" /></transaction>
+<transaction status="COMPLETE" method="POST" protocolVersion="HTTP/1.1" protocol="http" host="exemplo.test" actualPort="-1" path="/json" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:09.250-03:00" startTimeMillis="1795018209250" requestBeginTime="2026-11-18T13:10:09.283-03:00" requestBeginTimeMillis="1795018209283" requestTime="2026-11-18T13:10:09.285-03:00" requestTimeMillis="1795018209285" responseTime="2026-11-18T13:10:09.374-03:00" responseTimeMillis="1795018209374" endTime="2026-11-18T13:10:09.379-03:00" endTimeMillis="1795018209379" duration="109" dnsDuration="3" connectDuration="10" requestDuration="2" responseDuration="5" latency="89" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0" mime-type="application/json" charset="utf-8">
+<headers>
+<first-line><![CDATA[POST /json HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header>
+<header>
+<name>Content-Type</name>
+<value>application/json; charset=utf-8</value></header></headers>
+<body><![CDATA[{"nome":"João","ok":true}]]></body></request>
+<response status="200" headers="0" body="0" mime-type="text/plain">
+<headers>
+<first-line><![CDATA[HTTP/1.1 200 OK]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>text/plain</value></header></headers>
+<body><![CDATA[linha1
+linha2 ]]]]><![CDATA[> <x>&amp;</x>
+--EOF-123-
+
+]]></body></response></transaction>
+<transaction status="COMPLETE" method="GET" protocolVersion="HTTP/1.1" protocol="http" host="exemplo.test" actualPort="-1" path="/html" remoteAddress="/93.184.216.34" clientPort="0" startTime="2026-11-18T13:10:10.250-03:00" startTimeMillis="1795018210250" requestBeginTime="2026-11-18T13:10:10.283-03:00" requestBeginTimeMillis="1795018210283" requestTime="2026-11-18T13:10:10.285-03:00" requestTimeMillis="1795018210285" responseTime="2026-11-18T13:10:10.375-03:00" responseTimeMillis="1795018210375" endTime="2026-11-18T13:10:10.380-03:00" endTimeMillis="1795018210380" duration="110" dnsDuration="3" connectDuration="10" requestDuration="2" responseDuration="5" latency="90" overallSpeed="0" requestSpeed="0" responseSpeed="0" totalSize="0">
+<request headers="0" body="0">
+<headers>
+<first-line><![CDATA[GET /html HTTP/1.1]]></first-line>
+<header>
+<name>Host</name>
+<value>exemplo.test</value></header></headers></request>
+<response status="404" headers="0" body="0" mime-type="text/html">
+<headers>
+<first-line><![CDATA[HTTP/1.1 404 Not Found]]></first-line>
+<header>
+<name>Content-Type</name>
+<value>text/html</value></header></headers>
+<body><![CDATA[<html><body>nÃ£o achei</body></html>
+]]></body></response></transaction></charles-session>
