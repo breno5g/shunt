@@ -728,6 +728,12 @@ INDEX = [
     ),
     ("Diálogo de perfis", "design/screens.py › perfis", "profiles_dialog.py", "pronto"),
     (
+        "Indicador de breakpoint",
+        "design/screens.py › padrao",
+        "flows.py breakpoint_mark · engine.py FlowRow.breakpoint",
+        "pronto: na lista e na barra de origens",
+    ),
+    (
         "Menu de contexto",
         "design/screens.py › menu-requisicao, menu-origem",
         "flows.py _watch_menu_click · window.py flow_menu, origin_menu",

@@ -9,7 +9,7 @@ Tela mais usada: a janela principal, com a lista/árvore de requisições e o pa
 Trabalho dela: achar uma requisição no meio de centenas e entender o que foi e voltou.
 
 ## Público e voz
-Desenvolvedores que já conhecem HTTP e, muitas vezes, o Charles. Português (Brasil).
+Desenvolvedores que já conhecem HTTP e, muitas vezes, o Charles. Português (Brasil) como texto-fonte; inglês como tradução (segue a língua do sistema).
 Texto direto e técnico, sem enfeite, no tom do README: "Limpar a sessão", "Liberar este endereço".
 Termos de protocolo ficam como são (header, status, body não são traduzidos à força onde o código já usa o original).
 
@@ -77,13 +77,11 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - 2026-11-18 — Diálogos só de leitura (log, conexões, endereços, comparação) não têm mais um botão "Fechar" em destaque: fecham pelo X ou por Esc.
 - 2026-11-18 — Ícone do app: carimbo, escolhido entre três conceitos (carimbo, cancela, documento selado) — é o que continua legível a 16 px e o único que não parece o de outra categoria de app (a cancela vira pontinhos em tamanho pequeno; o documento selado lê como "arquivo verificado"). O simbólico aparece no estado vazio da primeira abertura.
 - 2026-11-18 — Clique direito, como no Charles: numa requisição abre o mesmo menu do botão "⋮" (com Reenviar no topo) e a seleciona; numa origem abre só as ações de host (breakpoint, Map, foco, não gravar, SSL, bloquear), que passam a valer para a origem escolhida — as ações existiam, mas a um clique a mais e só para a requisição aberta.
-
-## Próximos passos
-Pedidos do dono do projeto em 2026-11-18, ainda não começados:
-- Melhorar a UX mostrando o estado que hoje fica escondido. O primeiro exemplo: indicar visualmente o que já tem breakpoint configurado (na lista, nas origens e no menu).
-- Adicionar i18n: hoje todos os textos da interface estão fixos em português no código.
-- Organizar melhor os menus: o do cabeçalho e o de contexto da requisição, que tem 27 itens num nível só.
-- Testar acessibilidade e afins para levantar os problemas que existem (teclado, leitor de tela, contraste, alto contraste, tamanho de fonte).
+- 2026-11-19 — Estado escondido à vista: cada requisição que um breakpoint ligado pausaria tem um indicador (ícone de pausa, na cor da marca) no início da linha, e a barra de origens mostra o mesmo ícone nos hosts e pastas com uma requisição assim. As regras de host do menu (breakpoint, foco, não gravar, não interceptar SSL, bloquear) mostram uma marca quando já existem para aquela URL ou host, e clicar de novo as remove.
+- 2026-11-19 — Menus reorganizados: no clique direito, o mais usado no primeiro nível (Reenviar, Repetir, Breakpoint, Focar) e o resto em submenus (Este host, Mapear, Copiar, Salvar, Mais) — eram 27 itens num nível só. O menu principal segue o GNOME: sessão, configuração, sistema (Certificado raiz e Diagnóstico em submenus) e Atalhos de teclado. Novos atalhos: Ctrl+R reenviar, Ctrl+B breakpoint, Ctrl+K limpar, Ctrl+? atalhos.
+- 2026-11-19 — Auditoria de acessibilidade (leitor de tela pela AT-SPI, teclado, contraste WCAG, alto contraste, texto a 150%). Corrigido: nomes para a busca, as listas e o botão de gravar; marcação colorida dita também em texto; Shift+F10 e a tecla Menu abrem o menu de contexto; Tab entra e sai das listas (as setas andam entre as linhas) e não para em cada valor da Visão geral; colunas medidas na fonte em uso, não em pixels.
+- 2026-11-19 — Contraste: texto secundário em `.alf-secondary` (75%, 90% em alto contraste) em vez do `.dim-label` do libadwaita (55%), que ficava em 3,2:1 no tema claro; fundos das pílulas a 16%, das marcações a 24% e das ferramentas ligadas a 12%; faixas nas cores de texto (`--accent-color`, `--error-color`), porque o vermelho de fundo do tema escuro ficava abaixo de 3:1. O teste `tests/ui/test_contrast.py` recalcula tudo a partir do style.css.
+- 2026-11-19 — i18n com o gettext da biblioteca padrão: o português é o texto-fonte e o inglês a primeira tradução (`po/en.po`); a língua é a do sistema. A função se chama `tr`, não `_`, porque o código usa `_` como variável descartável. Valores que ficam salvos (cores de destaque, "nenhuma", o perfil personalizado, os títulos das colunas escondidas) continuam no original e só são traduzidos ao aparecer. Os logs ficam em português, para suporte. Com isso, os quatro pedidos de 2026-11-18 (estado escondido à vista, menus, acessibilidade, i18n) estão feitos.
 
 ## Perguntas em aberto
 - Até onde vai o tema de alfândega nos textos: os rótulos seguem técnicos, ou "liberado/retido" entra em algum lugar? (assumido: seguem técnicos)

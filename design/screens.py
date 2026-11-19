@@ -5,6 +5,9 @@
     .venv/bin/python design/screens.py padrao --light   # força o tema (ou --dark)
     .venv/bin/python design/screens.py --shot PASTA     # grava um PNG de cada estado e sai
 
+Para conferir acessibilidade: --high-contrast (como o alto contraste do GNOME) e
+--large-text (texto a 150%, como "Texto grande" nas configurações de acessibilidade).
+
 É a janela de verdade, com um proxy numa porta livre e a configuração numa pasta temporária
 (a sua não é tocada). As requisições são inventadas: só o detalhe delas é de mentira.
 """
@@ -16,12 +19,15 @@ import socket
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 SANDBOX = Path(tempfile.mkdtemp(prefix="alfandega-design-"))
 os.environ["ALFANDEGA_CONFIG"] = str(SANDBOX / "config.json")
 os.environ["XDG_STATE_HOME"] = str(SANDBOX)
 os.environ["XDG_CONFIG_HOME"] = str(SANDBOX)  # os perfis de verdade ficam fora disto
+if "--high-contrast" in sys.argv:
+    os.environ["ADW_DEBUG_HIGH_CONTRAST"] = "1"  # lido pelo libadwaita ao iniciar
 
 import gi  # noqa: E402
 
@@ -98,6 +104,8 @@ TRAFFIC = [
     flow(13, "", "GET", API, LONG_PATH, ""),
     flow(14, "", "POST", API, "/v2/pedidos", paused=True, notes="conferir o corpo"),
 ]
+# Breakpoints ligados para a criação de pedidos (a requisição pausada é uma delas).
+TRAFFIC = [replace(row, breakpoint=row.path.startswith("/v2/pedidos")) for row in TRAFFIC]
 PAUSED, OPENED = "14", "7"
 COOKIE = (
     "sessao=eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjYtMTEifQ.eyJzdWIiOiI5OTgxIiwibm9tZS"
@@ -184,6 +192,8 @@ def seed(window: Window, state: str) -> None:
     if state == "limpar":
         window.clear()
     if state == "menu-requisicao":
+        browser.select(OPENED)
+        window.actions.toggle_rule("focus-host")  # o menu mostra a regra já ligada
         browser._on_row_menu(browser.items[OPENED], browser.list, 320, 190)
     if state == "menu-origem":
         # Depois de a barra de origens montar as linhas (ela filtra num idle).
@@ -263,7 +273,16 @@ def show(state: str, shot: Path | None) -> None:
             scheme = Adw.ColorScheme.FORCE_DARK if dark else Adw.ColorScheme.FORCE_LIGHT
             Adw.StyleManager.get_default().set_color_scheme(scheme)
         app_module._load_styles()
+        if "--large-text" in sys.argv:
+            settings = Gtk.Settings.get_default()
+            if settings is not None:
+                settings.props.gtk_xft_dpi = int(96 * 1.5 * 1024)
         window = Window(app, "127.0.0.1", port, RecentProblems(), SANDBOX / "alfandega.log")
+        if os.environ.get("ALF_DEBUG"):
+            manager = Adw.StyleManager.get_default()
+            print(
+                "dark", manager.get_dark(), "hc", manager.get_high_contrast(), sys.argv, flush=True
+            )
         window.set_title(STATES[state])
         window.set_default_size(*((900, 560) if state == "estreita" else (1500, 850)))
         window.present()
@@ -289,7 +308,8 @@ def main() -> None:
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     if "--shot" in sys.argv:
         folder = Path(sys.argv[sys.argv.index("--shot") + 1]).resolve()
-        theme = [arg for arg in sys.argv if arg in ("--dark", "--light")]
+        flags = ("--dark", "--light", "--high-contrast", "--large-text")
+        theme = [arg for arg in sys.argv if arg in flags]
         for state in STATES:  # um processo por estado: cada janela sobe o seu próprio proxy
             subprocess.run([sys.executable, __file__, state, "--one-shot", str(folder), *theme])
     elif "--one-shot" in sys.argv:
