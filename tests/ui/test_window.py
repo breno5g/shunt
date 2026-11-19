@@ -327,9 +327,12 @@ def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
         assert _Origin.seen[-1] == "/api/x?id=2"
 
         # Breakpoint por localização, criado a partir da requisição.
-        win.actions.break_here()
+        win.actions.toggle_rule("break-here")
         yield
         assert len(win.settings.breakpoints.items) == 1
+        marked = win.lookup_action("break-here")
+        state = marked.get_state() if marked else None
+        assert state is not None and state.get_boolean()  # o menu marca a regra
         assert '"breakpoints"' in (tmp_path / "config.json").read_text()
         seen = len(_Origin.seen)
         _get(f"{origin}/api/x?id=9")
@@ -358,7 +361,7 @@ def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
         yield
         assert statuses == [200]
 
-        win.actions.block_host()
+        win.actions.toggle_rule("block-host")
         yield
         statuses.clear()
         _get(f"{origin}/bloqueada")
@@ -464,7 +467,7 @@ def test_sessions_columns_and_dialogs(tmp_path: Path, monkeypatch: pytest.Monkey
         assert revealed is not None and revealed.name == origin
         assert win.browser.current() is not None
 
-        for opener in (win._open_profiles, win._open_connections):
+        for opener in (win._open_profiles, win._open_connections, win._open_shortcuts):
             opener()
             yield
             _close_dialog(win)
@@ -680,5 +683,79 @@ def test_edits_an_amf_body_at_a_breakpoint(tmp_path: Path) -> None:
         yield
         yield
         assert _Origin.posted == [packet(7.0)]
+
+    _drive(steps, tmp_path)
+
+
+def _text_inside(widget: Gtk.Widget) -> str:
+    texts = [
+        w.get_label() or ""
+        for w in [widget, *_widgets(widget, Gtk.Label)]
+        if isinstance(w, Gtk.Label)
+    ]
+    return " ".join(text for text in texts if text)
+
+
+def _has_name(button: Gtk.Widget) -> bool:
+    """O leitor de tela tem o que dizer: texto, dica ou nome dado explicitamente."""
+    parent = button.get_parent()
+    owner = parent if isinstance(parent, Gtk.MenuButton) else button
+    return bool(
+        _text_inside(button)
+        or owner.get_tooltip_text()
+        or Gtk.test_accessible_has_property(owner, Gtk.AccessibleProperty.LABEL)
+    )
+
+
+def _press_menu_key(view: Gtk.Widget) -> bool:
+    """Dispara o atalho Shift+F10 (ou Menu) instalado em `view`."""
+    controllers = view.observe_controllers()
+    for index in range(controllers.get_n_items()):
+        keys = controllers.get_item(index)
+        if not isinstance(keys, Gtk.ShortcutController):
+            continue
+        for position in range(keys.get_n_items()):
+            shortcut = keys.get_item(position)
+            trigger = shortcut.get_trigger() if isinstance(shortcut, Gtk.Shortcut) else None
+            action = shortcut.get_action() if isinstance(shortcut, Gtk.Shortcut) else None
+            if trigger and action and "F10" in trigger.to_string():
+                return action.activate(Gtk.ShortcutActionFlags(0), view, None)
+    return False
+
+
+def test_works_with_the_keyboard_and_a_screen_reader(tmp_path: Path) -> None:
+    """Sem mouse e sem ver a tela: todo botão tem nome, as listas têm nome e saem com Tab,
+    o menu de contexto abre pelo teclado e as colunas crescem com o texto grande."""
+    origin = _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        _get(f"{origin}/api/um")
+        yield
+        yield
+        browser = win.browser
+        buttons = [b for b in _widgets(win, Gtk.Button) if b.get_mapped()]
+        assert buttons and [b for b in buttons if not _has_name(b)] == []
+        assert Gtk.test_accessible_has_property(browser.search, Gtk.AccessibleProperty.LABEL)
+        for view in (browser.list, browser.tree):
+            assert Gtk.test_accessible_has_property(view, Gtk.AccessibleProperty.LABEL)
+            assert view.get_tab_behavior() == Gtk.ListTabBehavior.ITEM
+
+        browser.selection.select_item(0, True)
+        yield
+        assert _press_menu_key(browser.list)
+        yield
+        assert browser.flow_popover is not None and browser.flow_popover.get_visible()
+        browser.flow_popover.popdown()
+
+        method = browser.list.get_columns().get_item(0)
+        settings = Gtk.Settings.get_default()
+        assert isinstance(method, Gtk.ColumnViewColumn) and settings is not None
+        before, dpi = method.get_fixed_width(), settings.props.gtk_xft_dpi
+        settings.props.gtk_xft_dpi = int((dpi if dpi > 0 else 96 * 1024) * 1.5)
+        yield
+        try:
+            assert method.get_fixed_width() > before  # "Texto grande" não corta o método
+        finally:
+            settings.props.gtk_xft_dpi = dpi
 
     _drive(steps, tmp_path)

@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl
 from mitmproxy import http
 
 from ..core.settings import Settings
+from ..i18n import tr
 
 CONTROL_HOST = "control.alfandega"
 # Um site aberto no navegador não consegue mandar este cabeçalho para outro domínio
@@ -43,7 +44,8 @@ EXPORT_TYPES = {
 }
 _CONTROL_MARK = "alfandega_control"
 
-_PAGE = """<!doctype html><meta charset="utf-8"><title>Alfândega</title>
+# A página inteira é um texto só para traduzir: quem traduz mantém as marcas HTML.
+_PAGE = tr("""<!doctype html><meta charset="utf-8"><title>Alfândega</title>
 <style>body{{font:15px system-ui;max-width:40em;margin:2em auto}}button{{margin:.2em}}</style>
 <h1>Alfândega</h1>
 <p>Gravação: <b>{recording}</b>
@@ -56,7 +58,7 @@ _PAGE = """<!doctype html><meta charset="utf-8"><title>Alfândega</title>
 <a href="/session/export.flows">mitmproxy</a></p>
 <p><button onclick="if(confirm('Encerrar o Alfândega?'))act('/quit')">Encerrar</button></p>
 <script>function act(path){{fetch(path,{{method:'POST',headers:{{'{header}':'1'}}}})
-.then(()=>location.reload())}}</script>"""
+.then(()=>location.reload())}}</script>""")
 
 
 class Controller(Protocol):
@@ -96,16 +98,23 @@ class RemoteControl:
     def _respond(self, request: http.Request) -> http.Response:
         config = self._controller.settings().remote_control
         if not config.enabled:
-            return _reply(403, "A interface web está desligada (Configurações › Controle remoto).")
+            return _reply(
+                403, tr("A interface web está desligada (Configurações › Controle remoto).")
+            )
         if config.username and not self._authorized(request, config.username, config.password):
-            denied = _reply(401, "Usuário e senha necessários.")
+            denied = _reply(401, tr("Usuário e senha necessários."))
             denied.headers["www-authenticate"] = 'Basic realm="Alfândega"'
             return denied
         path, _, query = request.path.partition("?")
         if request.method == "GET":
             return self._read(path)
         if request.method != "POST" or ACTION_HEADER not in request.headers:
-            return _reply(403, f"Ações exigem POST com o cabeçalho {ACTION_HEADER}.")
+            return _reply(
+                403,
+                tr("Ações exigem POST com o cabeçalho {ACTION_HEADER}.").format(
+                    ACTION_HEADER=ACTION_HEADER
+                ),
+            )
         try:
             return self._act(path, dict(parse_qsl(query)))
         except ValueError as error:
@@ -132,7 +141,7 @@ class RemoteControl:
             exported = _reply(200, self._controller.export_session(suffix), EXPORT_TYPES[suffix])
             exported.headers["content-disposition"] = f'attachment; filename="sessao{suffix}"'
             return exported
-        return _reply(404, "Não existe.")
+        return _reply(404, tr("Não existe."))
 
     def _act(self, path: str, query: dict[str, str]) -> http.Response:
         controller = self._controller
@@ -148,7 +157,7 @@ class RemoteControl:
             case ["quit"]:
                 controller.request_quit()
             case _:
-                return _reply(404, "Ação desconhecida.")
+                return _reply(404, tr("Ação desconhecida."))
         return _reply(200, "ok")
 
     def _set_throttling(self, on: bool, preset: str | None) -> None:
@@ -156,23 +165,27 @@ class RemoteControl:
         settings = self._controller.settings()
         if preset is not None and preset not in settings.throttle.preset_names():
             known = ", ".join(settings.throttle.preset_names())
-            raise ValueError(f"Perfil de rede desconhecido: {preset}. Existem: {known}")
+            raise ValueError(
+                tr("Perfil de rede desconhecido: {preset}. Existem: {known}").format(
+                    preset=preset, known=known
+                )
+            )
         throttle = replace(settings.throttle, enabled=on, preset=preset or settings.throttle.preset)
         self._controller.change_settings(replace(settings, throttle=throttle))
 
     def _set_tool(self, name: str, on: bool) -> None:
         if name not in TOOLS:
-            raise ValueError(f"Ferramenta desconhecida: {name}")
+            raise ValueError(tr("Ferramenta desconhecida: {name}").format(name=name))
         settings = self._controller.settings()
         changed = replace(settings, **{name: replace(getattr(settings, name), enabled=on)})
         self._controller.change_settings(changed)
 
     def _page(self) -> str:
         tools = "".join(
-            f"<p>{html.escape(name)}: <b>{'ligada' if on else 'desligada'}</b>"
-            f"""<button onclick="act('/tools/{name}/enable')">Ligar</button>"""
-            f"""<button onclick="act('/tools/{name}/disable')">Desligar</button></p>"""
+            f"<p>{html.escape(name)}: <b>{tr('ligada') if on else tr('desligada')}</b>"
+            f"""<button onclick="act('/tools/{name}/enable')">{tr("Ligar")}</button>"""
+            f"""<button onclick="act('/tools/{name}/disable')">{tr("Desligar")}</button></p>"""
             for name, on in self._tool_states().items()
         )
-        recording = "ligada" if self._controller.recording() else "pausada"
+        recording = tr("ligada") if self._controller.recording() else tr("pausada")
         return _PAGE.format(recording=recording, tools=tools, header=ACTION_HEADER)

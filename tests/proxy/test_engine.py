@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from alfandega.core.location import location_of_url
+from alfandega.core.settings import Breakpoint, Breakpoints, Settings
 from alfandega.proxy.engine import Engine
 
 from .conftest import Origin, Proxy, paths, wait, wait_paused
@@ -53,6 +55,19 @@ class DescribeCaptureAndBreakpoints:
         assert '"ok"' not in proxy.engine.detail(row.id, pretty_of="request").pretty
         assert proxy.engine.body(row.id, "response") == b'{"ok":true}'
         assert proxy.engine.curl(row.id).startswith("curl ")
+
+    def test_marks_the_rows_a_breakpoint_would_pause(self, proxy: Proxy, origin: str) -> None:
+        proxy.get(f"{origin}/a")
+        proxy.get(f"{origin}/b")
+        assert not any(row.breakpoint for row in proxy.latest().values())
+        here = Breakpoint(location_of_url(f"{origin}/a"))
+        proxy.engine.apply_settings(Settings(breakpoints=Breakpoints(items=(here,))))
+        marked = {row.path: row.breakpoint for row in proxy.latest().values()}
+        assert marked == {"/a": True, "/b": False}  # reemitidas ao mudar as regras
+        proxy.engine.apply_settings(Settings())
+        proxy.engine.set_breakpoint("~u /b")
+        marked = {row.path: row.breakpoint for row in proxy.latest().values()}
+        assert marked == {"/a": False, "/b": True}  # e ao mudar o filtro
 
     def test_not_recording_hides_flows_but_still_proxies(self, proxy: Proxy, origin: str) -> None:
         proxy.engine.recording = False

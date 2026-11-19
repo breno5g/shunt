@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from urllib.parse import urlsplit
 
+from ..i18n import tr
 from .schema import opt
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -71,12 +72,12 @@ class Location:
     """Como no Charles: host e caminho não diferenciam maiúsculas, um caminho sem
     curinga casa só ele mesmo, e a query casa se o padrão aparecer em qualquer ponto dela."""
 
-    protocol: str = opt("", "Protocolo", choices=("", "http", "https"))
-    host: str = opt("", "Host", "api.exemplo.com ou *.exemplo.com")
-    port: str = opt("", "Porta", "443")
-    path: str = opt("", "Caminho", "/api/* (sem * casa só o caminho exato)")
-    query: str = opt("", "Query", "id=1 (casa em qualquer ponto da query)")
-    enabled: bool = opt(True, "Ativa")
+    protocol: str = opt("", tr("Protocolo"), choices=("", "http", "https"))
+    host: str = opt("", "Host", tr("api.exemplo.com ou *.exemplo.com"))
+    port: str = opt("", tr("Porta"), "443")
+    path: str = opt("", tr("Caminho"), tr("/api/* (sem * casa só o caminho exato)"))
+    query: str = opt("", tr("Query"), tr("id=1 (casa em qualquer ponto da query)"))
+    enabled: bool = opt(True, tr("Ativa"))
 
     def matches(self, target: Target) -> bool:
         return (

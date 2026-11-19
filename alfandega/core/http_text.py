@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, replace
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from ..i18n import tr
 from . import multipart
 
 Pair = tuple[str, str]
@@ -18,29 +19,29 @@ Pair = tuple[str, str]
 # O que cada status quer dizer, em uma frase, para quem não lembra de cor.
 STATUS_HINTS = {
     201: "criado",
-    204: "deu certo, sem corpo na resposta",
-    206: "só um pedaço do conteúdo (Range)",
-    301: "mudou de endereço para sempre",
-    302: "redirecionamento temporário",
-    304: "a cópia em cache do cliente continua valendo",
-    307: "redirecionamento temporário, com o mesmo método",
-    308: "redirecionamento permanente, com o mesmo método",
-    400: "requisição malformada",
-    401: "falta autenticação, ou ela é inválida",
-    403: "autenticado, mas sem permissão",
-    404: "o servidor não achou o recurso",
-    405: "método não aceito neste endereço",
-    408: "o servidor cansou de esperar a requisição",
-    409: "conflito com o estado atual do recurso",
-    410: "existia e foi removido de vez",
-    413: "corpo grande demais",
-    415: "tipo de conteúdo não aceito",
-    422: "entendido, mas com dados inválidos",
-    429: "requisições demais: limite de taxa",
-    500: "erro interno do servidor",
-    502: "o intermediário recebeu uma resposta inválida do servidor de origem",
-    503: "servidor indisponível ou sobrecarregado",
-    504: "o intermediário não recebeu resposta a tempo",
+    204: tr("deu certo, sem corpo na resposta"),
+    206: tr("só um pedaço do conteúdo (Range)"),
+    301: tr("mudou de endereço para sempre"),
+    302: tr("redirecionamento temporário"),
+    304: tr("a cópia em cache do cliente continua valendo"),
+    307: tr("redirecionamento temporário, com o mesmo método"),
+    308: tr("redirecionamento permanente, com o mesmo método"),
+    400: tr("requisição malformada"),
+    401: tr("falta autenticação, ou ela é inválida"),
+    403: tr("autenticado, mas sem permissão"),
+    404: tr("o servidor não achou o recurso"),
+    405: tr("método não aceito neste endereço"),
+    408: tr("o servidor cansou de esperar a requisição"),
+    409: tr("conflito com o estado atual do recurso"),
+    410: tr("existia e foi removido de vez"),
+    413: tr("corpo grande demais"),
+    415: tr("tipo de conteúdo não aceito"),
+    422: tr("entendido, mas com dados inválidos"),
+    429: tr("requisições demais: limite de taxa"),
+    500: tr("erro interno do servidor"),
+    502: tr("o intermediário recebeu uma resposta inválida do servidor de origem"),
+    503: tr("servidor indisponível ou sobrecarregado"),
+    504: tr("o intermediário não recebeu resposta a tempo"),
 }
 
 
@@ -83,7 +84,7 @@ def parse(text: str) -> MessageText:
     for line in lines:
         name, separator, value = line.partition(":")
         if not separator or not name.strip():
-            raise ValueError(f"Cabeçalho inválido: {line!r}")
+            raise ValueError(tr("Cabeçalho inválido: {line!r}").format(line=line))
         headers.append((name.strip(), value.strip()))
     return MessageText(first, tuple(headers), rest[0] if rest else "")
 
@@ -91,7 +92,7 @@ def parse(text: str) -> MessageText:
 def _request_line(message: MessageText) -> tuple[str, str, str]:
     parts = message.first_line.split()
     if len(parts) < 2:
-        raise ValueError("A primeira linha deve ser: MÉTODO URL")
+        raise ValueError(tr("A primeira linha deve ser: MÉTODO URL"))
     return parts[0], parts[1], " ".join(parts[2:])
 
 
@@ -145,5 +146,5 @@ def with_pretty_json(message: MessageText) -> MessageText:
     try:
         body = json.dumps(json.loads(message.body), indent=2, ensure_ascii=False)
     except ValueError as error:
-        raise ValueError(f"O corpo não é JSON válido: {error}") from error
+        raise ValueError(tr("O corpo não é JSON válido: {error}").format(error=error)) from error
     return replace(message, body=body)

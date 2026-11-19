@@ -11,6 +11,8 @@ import tempfile
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
+from ..i18n import tr
+
 TIMEOUT_SECONDS = 60
 
 _AUTH_REQUIRED = 4  # código de saída documentado em `gh help exit-codes`
@@ -49,25 +51,30 @@ def _gh(
         )
     except FileNotFoundError:
         raise ValueError(
-            "O GitHub CLI (gh) não está instalado. Instale-o e rode `gh auth login`."
+            tr("O GitHub CLI (gh) não está instalado. Instale-o e rode `gh auth login`.")
         ) from None
     except subprocess.TimeoutExpired:
         raise ValueError(
-            f"O gh não respondeu em {TIMEOUT_SECONDS} s. Confira no GitHub se o Gist foi criado."
+            tr(
+                "O gh não respondeu em {TIMEOUT_SECONDS} s. Confira no GitHub se o Gist foi criado."
+            ).format(TIMEOUT_SECONDS=TIMEOUT_SECONDS)
         ) from None
     except OSError as error:
-        raise ValueError(f"Não foi possível executar o gh: {error}") from error
+        raise ValueError(
+            tr("Não foi possível executar o gh: {error}").format(error=error)
+        ) from error
 
 
 def _created_url(result: subprocess.CompletedProcess[str]) -> str:
     stderr = (result.stderr or "").strip()
     if result.returncode == _AUTH_REQUIRED or "gh auth login" in stderr:
-        raise ValueError("O gh não está autenticado. Rode `gh auth login` no terminal.")
+        raise ValueError(tr("O gh não está autenticado. Rode `gh auth login` no terminal."))
     if result.returncode != 0:
-        raise ValueError(f"O gh não criou o Gist: {stderr or f'código {result.returncode}'}")
+        reason = stderr or tr("código {returncode}").format(returncode=result.returncode)
+        raise ValueError(tr("O gh não criou o Gist: {reason}").format(reason=reason))
     urls = _URL.findall(result.stdout or "")
     if not urls:
-        raise ValueError("O gh terminou sem informar a URL do Gist")
+        raise ValueError(tr("O gh terminou sem informar a URL do Gist"))
     return urls[-1]
 
 
@@ -85,8 +92,12 @@ def publish(
     """
     blank = [name for name, content in files.items() if not content.strip()]
     if not files or blank:
-        reason = f"o arquivo {blank[0]} está vazio" if blank else "nenhum arquivo foi dado"
-        raise ValueError(f"Nada para publicar no Gist: {reason}")
+        reason = (
+            tr("o arquivo {blank} está vazio").format(blank=blank[0])
+            if blank
+            else tr("nenhum arquivo foi dado")
+        )
+        raise ValueError(tr("Nada para publicar no Gist: {reason}").format(reason=reason))
     with tempfile.TemporaryDirectory(prefix="alfandega-gist-") as folder:
         paths = [Path(folder, name) for name in _safe_names(files)]
         for path, content in zip(paths, files.values(), strict=True):

@@ -13,6 +13,8 @@ import struct
 import time
 from dataclasses import dataclass
 
+from ..i18n import tr
+
 SIGNATURE = b"NTLMSSP\x00"
 
 # Flags de [MS-NLMP] 2.2.2.5.
@@ -79,7 +81,7 @@ def _fields(payload_start: int, *values: bytes) -> tuple[bytes, bytes]:
     offset = payload_start
     for value in values:
         if len(value) > 0xFFFF:
-            raise ValueError("Campo grande demais para uma mensagem NTLM")
+            raise ValueError(tr("Campo grande demais para uma mensagem NTLM"))
         descriptors += struct.pack("<HHI", len(value), len(value), offset)
         offset += len(value)
     return descriptors, b"".join(values)
@@ -89,7 +91,9 @@ def _oem(text: str) -> bytes:
     try:
         return text.encode("ascii")
     except UnicodeEncodeError as error:
-        raise ValueError(f"Na mensagem NTLM inicial, use só ASCII: {text!r}") from error
+        raise ValueError(
+            tr("Na mensagem NTLM inicial, use só ASCII: {text!r}").format(text=text)
+        ) from error
 
 
 def negotiate_message(domain: str = "", workstation: str = "") -> bytes:
@@ -116,7 +120,7 @@ class Challenge:
 def _payload(message: bytes, descriptor_at: int) -> bytes:
     length, _, offset = struct.unpack_from("<HHI", message, descriptor_at)
     if length and offset + length > len(message):
-        raise ValueError("Mensagem de desafio NTLM truncada")
+        raise ValueError(tr("Mensagem de desafio NTLM truncada"))
     return message[offset : offset + length] if length else b""
 
 
@@ -134,24 +138,28 @@ def _av_pairs(target_info: bytes) -> dict[int, bytes]:
         pairs.setdefault(av_id, target_info[position : position + length])
         position += length
     if target_info:
-        raise ValueError("Lista de atributos do desafio NTLM malformada")
+        raise ValueError(tr("Lista de atributos do desafio NTLM malformada"))
     return pairs
 
 
 def _server_timestamp(target_info: bytes) -> bytes | None:
     stamp = _av_pairs(target_info).get(_AV_TIMESTAMP)
     if stamp is not None and len(stamp) != 8:
-        raise ValueError("Carimbo de tempo do desafio NTLM malformado")
+        raise ValueError(tr("Carimbo de tempo do desafio NTLM malformado"))
     return stamp
 
 
 def parse_challenge(message: bytes) -> Challenge:
     """Lê a mensagem tipo 2 ([MS-NLMP] 2.2.1.2). Levanta ValueError se ela for malformada."""
     if len(message) < 48 or not message.startswith(SIGNATURE):
-        raise ValueError("Isto não é uma mensagem de desafio NTLM")
+        raise ValueError(tr("Isto não é uma mensagem de desafio NTLM"))
     message_type, flags = struct.unpack_from("<I8xI", message, 8)
     if message_type != 2:
-        raise ValueError(f"Mensagem NTLM do tipo {message_type}, esperava o desafio (tipo 2)")
+        raise ValueError(
+            tr("Mensagem NTLM do tipo {message_type}, esperava o desafio (tipo 2)").format(
+                message_type=message_type
+            )
+        )
     target_info = _payload(message, 40)
     _server_timestamp(target_info)  # confere a lista de atributos já aqui
     encoding = "utf-16-le" if flags & NEGOTIATE_UNICODE else "ascii"
@@ -213,10 +221,10 @@ def authenticate_message(
     não traz MsvAvTimestamp. Sem domínio, "DOMINIO\\usuario" é separado nas duas partes.
     """
     if not challenge.flags & NEGOTIATE_UNICODE:
-        raise ValueError("O servidor não aceitou NTLM em Unicode, que é o único suportado")
+        raise ValueError(tr("O servidor não aceitou NTLM em Unicode, que é o único suportado"))
     client_challenge = os.urandom(8) if client_challenge is None else client_challenge
     if len(client_challenge) != 8 or len(challenge.server_challenge) != 8:
-        raise ValueError("Os desafios NTLM têm 8 bytes")
+        raise ValueError(tr("Os desafios NTLM têm 8 bytes"))
     username, domain = _split_domain(username, domain)
     blob = _blob(challenge, client_challenge, timestamp)
     proof = _hmac_md5(nt_owf_v2(username, password, domain), challenge.server_challenge + blob)

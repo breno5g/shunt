@@ -13,6 +13,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from types import TracebackType
 
+from .i18n import tr
+
 log = logging.getLogger(__name__)
 
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -46,7 +48,10 @@ def configure_logging(log_file: Path) -> RecentProblems:
         log_file.parent.mkdir(parents=True, exist_ok=True)
         handlers.append(RotatingFileHandler(log_file, maxBytes=2_000_000, backupCount=3))
     except OSError as error:
-        print(f"Sem log em arquivo ({log_file}): {error}", file=sys.stderr)
+        print(
+            tr("Sem log em arquivo ({log_file}): {error}").format(log_file=log_file, error=error),
+            file=sys.stderr,
+        )
     for handler in handlers:
         handler.setLevel(logging.INFO)
         handler.setFormatter(formatter)

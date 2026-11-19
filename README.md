@@ -69,6 +69,30 @@ bin/alfandega --config outra.json --throttling sessao.har
 - **Certificados**: de cliente por host (PKCS#12 ou PEM, com senha) e de servidor próprios
   por host, no lugar dos gerados pelo proxy.
 
+## Línguas
+
+A interface segue a língua do sistema: português (o texto-fonte) ou inglês. Para escolher
+outra, use `LANGUAGE`:
+
+```bash
+LANGUAGE=pt_BR bin/alfandega
+LANGUAGE=en bin/alfandega
+```
+
+Os textos ficam marcados no código com `tr()` (e `N_()` para valores salvos, como as cores
+de destaque). Depois de mudar um texto, atualize o catálogo e a tradução:
+
+```bash
+xgettext --language=Python --keyword=tr --keyword=N_ --from-code=UTF-8 \
+    -o po/alfandega.pot $(git ls-files 'alfandega/*.py')
+msgmerge --update --no-fuzzy-matching po/en.po po/alfandega.pot   # traduza o que ficou vazio
+msgfmt --check -o alfandega/locale/en/LC_MESSAGES/alfandega.mo po/en.po
+```
+
+`tests/test_i18n.py` falha se algum texto marcado ficar sem tradução. Para outra língua,
+copie `po/en.po` para `po/<língua>.po`, traduza e compile em
+`alfandega/locale/<língua>/LC_MESSAGES/alfandega.mo`.
+
 ## O que não existe aqui (de propósito)
 
 - **Ícone na bandeja**: o GNOME não tem bandeja; o estado fica nos botões do topo.
@@ -82,7 +106,9 @@ bin/alfandega --config outra.json --throttling sessao.har
 | `alfandega/proxy` | mitmproxy | motor, ferramentas (Rewrite, Map, Throttle…), formatos de sessão |
 | `alfandega/ui` | GTK4/libadwaita | janela, árvore/lista, painel de detalhes, formulários |
 | `alfandega/observability.py` | biblioteca padrão | log em arquivo, erros não tratados, operações lentas |
+| `alfandega/i18n.py`, `po/` | biblioteca padrão (gettext) | tradução da interface |
 | `design/guide.py` | GTK4/libadwaita | guia de design: fundações e componentes (brief em `DESIGN.md`) |
+| `design/screens.py`, `design/a11y.py` | GTK4/libadwaita, AT-SPI | pranchas da janela por estado; auditoria pelo leitor de tela |
 
 Configuração: `~/.config/alfandega/config.json` (só o dono lê: guarda senhas de proxy e
 de certificados). Log: `~/.local/state/alfandega/alfandega.log`

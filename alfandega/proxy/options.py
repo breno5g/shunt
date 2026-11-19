@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..core.location import Location, wildcard_source
 from ..core.settings import Settings
+from ..i18n import tr
 from .routing import Routing
 
 
@@ -42,8 +43,10 @@ def proxy_modes(settings: Settings, routing: Routing | None = None) -> list[str]
         pairs = forward.port_pairs()
         if len(pairs) > MAX_FORWARDED_PORTS:
             raise ValueError(
-                f"Faixa grande demais no encaminhamento de portas ({len(pairs)} portas; "
-                f"o máximo é {MAX_FORWARDED_PORTS})."
+                tr(
+                    "Faixa grande demais no encaminhamento de portas ({len} portas; o "
+                    "máximo é {MAX_FORWARDED_PORTS})."
+                ).format(len=len(pairs), MAX_FORWARDED_PORTS=MAX_FORWARDED_PORTS)
             )
         for local, remote in pairs:
             host, port = (

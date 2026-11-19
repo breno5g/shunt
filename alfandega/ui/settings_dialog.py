@@ -11,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
 from ..core.settings import Settings  # noqa: E402
+from ..i18n import tr  # noqa: E402
 from .forms import Reader, dataclass_form, form_dialog, scrolled  # noqa: E402
 
 
@@ -40,4 +41,4 @@ def open_settings(
     def submit() -> str | None:
         return apply(replace(settings, **{name: read() for name, read in readers.items()}))
 
-    form_dialog(parent, "Configurações", content, "Aplicar", submit, width=1000, height=760)
+    form_dialog(parent, tr("Configurações"), content, tr("Aplicar"), submit, width=1000, height=760)

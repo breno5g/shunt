@@ -12,13 +12,14 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
+from ..i18n import N_, tr  # noqa: E402
 from ..proxy.engine import FlowRow  # noqa: E402
 
-SEARCH_PLACEHOLDER = "Filtrar requisições"
-SEARCH_HINT = "Por método, URL, status, tipo ou nota — ou ~b texto (corpo), ~h cabeçalho"
-OTHER_HOSTS = "Outros hosts"
-ALL_ORIGINS = "Todas as origens"
-EMPTY_TITLE = "Nenhuma requisição ainda"
+SEARCH_PLACEHOLDER = tr("Filtrar requisições")
+SEARCH_HINT = tr("Por método, URL, status, tipo ou nota — ou ~b texto (corpo), ~h cabeçalho")
+OTHER_HOSTS = tr("Outros hosts")
+ALL_ORIGINS = tr("Todas as origens")
+EMPTY_TITLE = tr("Nenhuma requisição ainda")
 
 
 def tone_of(row: FlowRow) -> str:
@@ -55,6 +56,9 @@ class RowItem(GObject.Object):
     extra = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
     css_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
     pill_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
+    breakpoint = GObject.Property(type=bool, default=False)
+    mark_hint = GObject.Property(type=str)
+    """A marcação dita em texto: a cor sozinha não chega ao leitor de tela."""
 
     def __init__(self, row: FlowRow) -> None:
         super().__init__()
@@ -63,7 +67,9 @@ class RowItem(GObject.Object):
     def update(self, row: FlowRow) -> None:
         self.row = row
         self.method = row.method
-        self.status = "pausado" if row.intercepted else row.status or "…"
+        # "erro" vem do motor como dado (é comparado em vários lugares); só a exibição traduz.
+        status = tr("erro") if row.status == "erro" else row.status
+        self.status = tr("pausado") if row.intercepted else status or "…"
         self.host = row.host.removeprefix("https://")  # https é o esperado; só o http aparece
         self.path = row.path
         # Só o subtipo ("json", "png"): cabe na coluna; o tipo inteiro está na Visão geral.
@@ -74,6 +80,8 @@ class RowItem(GObject.Object):
         self.notes = row.notes.replace("\n", " ")
         self.extra = list(row.extra)
         self.css_classes = row_classes(row)
+        self.breakpoint = row.breakpoint
+        self.mark_hint = tr("Marcada de {color}").format(color=tr(row.color)) if row.color else ""
         self.pill_classes = ["alf-pill", tone] if (tone := tone_of(row)) else ["alf-pill"]
 
     def searchable(self) -> str:
@@ -92,6 +100,7 @@ class Node(GObject.Object):
 
     label = GObject.Property(type=str)
     count = GObject.Property(type=str)
+    has_breakpoint = GObject.Property(type=bool, default=False)
     terminal = GObject.Property(type=bool, default=True)
     css_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
 
@@ -102,18 +111,20 @@ class Node(GObject.Object):
         self.item = item
         self.children: Gio.ListStore | None = None if item else Gio.ListStore(item_type=Node)
         self.folders: dict[str, Node] = {}
-        self.total = self.paused = self.failed = 0
-        self.tallied: tuple[int, int] = (0, 0)
-        """Numa requisição: o que ela já somou às pastas acima (pausada, falhou)."""
+        self.total = self.paused = self.failed = self.breakpoints = 0
+        self.tallied: tuple[int, int, int] = (0, 0, 0)
+        """Numa requisição: o que ela já somou às pastas acima (pausada, falhou, breakpoint)."""
         self.label = name.removeprefix("https://")  # https é o esperado; só o http aparece
 
-    def tally(self, total: int, paused: int, failed: int) -> None:
+    def tally(self, total: int, paused: int, failed: int, breakpoints: int = 0) -> None:
         """Soma à contagem deste nó e dos de cima, e atualiza o que a barra lateral mostra."""
         node: Node | None = self
         while node is not None:
             node.total += total
             node.paused += paused
             node.failed += failed
+            node.breakpoints += breakpoints
+            node.has_breakpoint = node.breakpoints > 0
             node.count = str(node.total)
             # Pausada pede você agora; falha só informa. Uma faixa por linha: vale a primeira.
             node.css_classes = (
@@ -145,17 +156,17 @@ def summary_of(node: Node) -> str:
     rows = [item.row for item in node.leaves()]
     finished = [row for row in rows if row.duration_ms is not None]
     lines = [
-        ("Origem", node.label or ALL_ORIGINS),
-        ("Requisições", str(len(rows))),
-        ("Concluídas", str(len(finished))),
-        ("Com erro", str(sum(row.status == "erro" for row in rows))),
-        ("Pausadas", str(sum(row.intercepted for row in rows))),
-        ("Tamanho total", GLib.format_size(sum(row.size for row in rows))),
-        ("Tempo somado", f"{sum(row.duration_ms or 0 for row in finished)} ms"),
+        (tr("Origem"), node.label or ALL_ORIGINS),
+        (tr("Requisições"), str(len(rows))),
+        (tr("Concluídas"), str(len(finished))),
+        (tr("Com erro"), str(sum(row.status == "erro" for row in rows))),
+        (tr("Pausadas"), str(sum(row.intercepted for row in rows))),
+        (tr("Tamanho total"), GLib.format_size(sum(row.size for row in rows))),
+        (tr("Tempo somado"), f"{sum(row.duration_ms or 0 for row in finished)} ms"),
     ]
     if rows:
         first, last = min(row.started for row in rows), max(row.started for row in rows)
-        lines.append(("Período", f"{last - first:.1f} s"))
+        lines.append((tr("Período"), f"{last - first:.1f} s"))
     return "\n".join(f"{label:<15}{value}" for label, value in lines)
 
 
@@ -186,11 +197,27 @@ LABEL_KINDS: dict[str, dict[str, Any]] = {
     "": {},
     "pill": {"halign": Gtk.Align.START, "ellipsize": Pango.EllipsizeMode.NONE},
     "number": {"xalign": 1, "css_classes": ["numeric"]},
-    "dim": {"css_classes": ["dim-label"], "hexpand": True},
+    "dim": {"css_classes": ["alf-secondary"], "hexpand": True},
+    "flagged": {"hexpand": True},
 }
 # Rótulos que não podem levar o fundo da linha: a pílula não estica, e o secundário é
 # esmaecido por opacidade, que apagaria o fundo junto. Uma caixa em volta leva as classes.
-BOXED_KINDS = ("pill", "dim")
+BOXED_KINDS = ("pill", "dim", "flagged")
+BREAKPOINT_ICON = "media-playback-pause-symbolic"
+BREAKPOINT_HINT = tr("Há um breakpoint ligado para esta requisição")
+
+
+def breakpoint_mark(hint: str = BREAKPOINT_HINT) -> Gtk.Image:
+    """O indicador de breakpoint: na cor da marca, como tudo que espera por você."""
+    mark = Gtk.Image(
+        icon_name=BREAKPOINT_ICON, tooltip_text=hint, css_classes=["accent"], visible=False
+    )
+    mark.update_property([Gtk.AccessibleProperty.LABEL], [tr("Breakpoint")])
+    return mark
+
+
+def _none_if_empty(_binding: GObject.Binding, text: str) -> str | None:
+    return text or None
 
 
 def bound_label_factory(
@@ -230,6 +257,13 @@ def bound_label_factory(
         content: Gtk.Widget = label
         if expander:
             content = Gtk.TreeExpander(child=label)
+        elif kind == "flagged":
+            # O slot tem largura fixa mesmo vazio, para os métodos ficarem alinhados.
+            slot = Gtk.Box(width_request=16)
+            slot.append(breakpoint_mark())
+            content = Gtk.Box(spacing=6)
+            content.append(slot)
+            content.append(label)
         elif kind in BOXED_KINDS:
             content = Gtk.Box()
             content.append(label)
@@ -246,7 +280,7 @@ def bound_label_factory(
                 label = content.get_child()
             item = item.get_item()
         elif isinstance(content, Gtk.Box):
-            label = content.get_first_child()
+            label = content.get_last_child()
         if content is None or label is None or item is None:
             return
         bound[content] = item
@@ -258,6 +292,12 @@ def bound_label_factory(
         ]
         if kind == "pill":
             bindings[cell].append(item.bind_property("pill_classes", label, "css-classes", flags))
+        slot = content.get_first_child() if kind == "flagged" else None
+        if slot is not None and (mark := slot.get_first_child()) is not None:
+            bindings[cell].append(item.bind_property("breakpoint", mark, "visible", flags))
+            bindings[cell].append(
+                item.bind_property("mark_hint", content, "tooltip-text", flags, _none_if_empty)
+            )
         if classes:
             transform = with_own_classes if content is label else None
             bindings[cell].append(
@@ -280,7 +320,7 @@ def _column(
     title: str,
     prop: str,
     sort_key: Callable[[FlowRow], Any],
-    width: int,
+    width: str,
     kind: str,
     on_menu: OnMenu | None = None,
 ) -> Gtk.ColumnViewColumn:
@@ -290,29 +330,35 @@ def _column(
         return (a > b) - (a < b)
 
     return Gtk.ColumnViewColumn(
-        title=title,
+        id=title,
+        title=tr(title),
         factory=bound_label_factory(prop, kind=kind, on_menu=on_menu),
         sorter=Gtk.CustomSorter.new(compare),
         expand=width == EXPAND,
-        fixed_width=width if width > 0 else -1,
         resizable=True,
     )
 
 
 # As colunas curtas têm largura inicial fixa (o usuário ainda pode arrastar) para o que
-# sobra ir todo para o Caminho, em vez de ser repartido e truncar tudo um pouco.
-EXPAND, NATURAL = -1, 0
-# título, propriedade do RowItem, chave de ordenação, largura, tipo de rótulo (LABEL_KINDS)
-COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], int, str], ...] = (
-    ("Método", "method", lambda row: row.method, 68, ""),
-    ("Status", "status", lambda row: row.status, NATURAL, "pill"),
-    ("Host", "host", lambda row: row.host, 150, ""),
-    ("Caminho", "path", lambda row: row.path, EXPAND, ""),
-    ("Tipo", "content_type", lambda row: row.content_type, 92, "dim"),
-    ("Tamanho", "size", lambda row: row.size, 84, "number"),
-    ("Tempo", "time", lambda row: row.duration_ms or 0, 76, "number"),
-    ("Início", "started", lambda row: row.started, 104, "number"),
-    ("Notas", "notes", lambda row: row.notes, 180, ""),
+# sobra ir todo para o Caminho, em vez de ser repartido e truncar tudo um pouco. A largura
+# é a de um texto de exemplo, medida na fonte em uso: em pixels fixos, o texto grande da
+# acessibilidade cortava "DELETE" e os tempos.
+EXPAND, NATURAL = "*", ""
+FLAG_SLOT = 22  # o indicador de breakpoint (16 px) e o espaço até o método
+CELL_PADDING = 12
+# título, propriedade do RowItem, chave de ordenação, largura, tipo de rótulo (LABEL_KINDS).
+# O título no original é o id da coluna (é o que fica salvo em "colunas escondidas");
+# a tela mostra a tradução.
+COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], str, str], ...] = (
+    (N_("Método"), "method", lambda row: row.method, "OPTIONS", "flagged"),
+    (N_("Status"), "status", lambda row: row.status, NATURAL, "pill"),
+    (N_("Host"), "host", lambda row: row.host, "api.exemplo.com", ""),
+    (N_("Caminho"), "path", lambda row: row.path, EXPAND, ""),
+    (N_("Tipo"), "content_type", lambda row: row.content_type, "javascript", "dim"),
+    (N_("Tamanho"), "size", lambda row: row.size, "1000 bytes", "number"),
+    (N_("Tempo"), "time", lambda row: row.duration_ms or 0, "000000 ms", "number"),
+    (N_("Início"), "started", lambda row: row.started, "00:00:00.000", "number"),
+    (N_("Notas"), "notes", lambda row: row.notes, tr("uma nota de algumas palavras"), ""),
 )
 
 
@@ -325,7 +371,8 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
     def setup(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         box = Gtk.Box(spacing=6)
         box.append(Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
-        box.append(Gtk.Label(css_classes=["dim-label", "numeric"]))
+        box.append(breakpoint_mark(tr("Há breakpoint ligado para requisições daqui")))
+        box.append(Gtk.Label(css_classes=["alf-secondary", "numeric"]))
         expander = Gtk.TreeExpander(child=box)
         cell.set_child(expander)
         _watch_menu_click(expander, bound, on_menu)
@@ -336,8 +383,9 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
             return
         node, box = tree_row.get_item(), expander.get_child()
         name = box.get_first_child() if box else None
-        count = name.get_next_sibling() if name else None
-        if node is None or name is None or count is None:
+        mark = name.get_next_sibling() if name else None
+        count = box.get_last_child() if box else None
+        if node is None or name is None or mark is None or count is None:
             return
         expander.set_list_row(tree_row)
         bound[expander] = node
@@ -346,6 +394,7 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
             node.bind_property("label", name, "label", flags),
             node.bind_property("label", name, "tooltip-text", flags),
             node.bind_property("count", count, "label", flags),
+            node.bind_property("has_breakpoint", mark, "visible", flags),
             node.bind_property("terminal", expander, "hide-expander", flags),
             node.bind_property("css_classes", expander, "css-classes", flags),
         ]
@@ -362,8 +411,8 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
     return factory
 
 
-def _tally_of(row: FlowRow) -> tuple[int, int]:
-    return int(row.intercepted), int(row.status == "erro")
+def _tally_of(row: FlowRow) -> tuple[int, int, int]:
+    return int(row.intercepted), int(row.status == "erro"), int(row.breakpoint)
 
 
 class FlowBrowser(Gtk.Box):
@@ -400,16 +449,21 @@ class FlowBrowser(Gtk.Box):
         self.search = Gtk.SearchEntry(
             placeholder_text=SEARCH_PLACEHOLDER, tooltip_text=SEARCH_HINT, hexpand=True
         )
+        # O nome é o curto; a sintaxe vai na descrição (sem isso, o leitor de tela lia a dica).
+        self.search.update_property(
+            [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
+            [SEARCH_PLACEHOLDER, SEARCH_HINT],
+        )
         self.search.connect("search-changed", self._on_search_changed)
         self.only_focused = Gtk.ToggleButton(
-            label="Só em foco",
-            tooltip_text="Mostrar só os hosts em foco",
+            label=tr("Só em foco"),
+            tooltip_text=tr("Mostrar só os hosts em foco"),
             css_classes=["alf-tool"],
         )
         self.only_focused.connect("toggled", lambda _b: self._queue_refilter())
         self.sort_by_name = Gtk.ToggleButton(
             icon_name="view-sort-ascending-symbolic",
-            tooltip_text="Ordenar as origens por nome",
+            tooltip_text=tr("Ordenar as origens por nome"),
             css_classes=["flat"],
             valign=Gtk.Align.CENTER,
         )
@@ -430,7 +484,7 @@ class FlowBrowser(Gtk.Box):
         self.flow_popover = self._context_popover(self.list, flow_menu)
         self.origin_popover = self._context_popover(self.tree, origin_menu)
         self.sidebar_button = Gtk.ToggleButton(
-            icon_name="sidebar-show-symbolic", tooltip_text="Mostrar ou esconder as origens"
+            icon_name="sidebar-show-symbolic", tooltip_text=tr("Mostrar ou esconder as origens")
         )
         self.split.bind_property(
             "show-sidebar",
@@ -439,7 +493,7 @@ class FlowBrowser(Gtk.Box):
             GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL,
         )
         self.columns_button = Gtk.MenuButton(
-            icon_name="view-column-symbolic", tooltip_text="Colunas da lista"
+            icon_name="view-column-symbolic", tooltip_text=tr("Colunas da lista")
         )
         bar = Gtk.Box(spacing=6, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
         for widget in (self.sidebar_button, self.search, self.only_focused, self.columns_button):
@@ -472,14 +526,18 @@ class FlowBrowser(Gtk.Box):
             model=self.tree_selection,
             factory=_origin_factory(self._on_origin_menu),
             css_classes=["navigation-sidebar", "alf-origins"],
+            tab_behavior=Gtk.ListTabBehavior.ITEM,
         )
+        self.tree.update_property([Gtk.AccessibleProperty.LABEL], [tr("Origens")])
+        self._open_by_key(self.tree, self._open_origin_menu)
         everything = Gtk.Box(spacing=6)
         everything.append(Gtk.Label(label=ALL_ORIGINS, xalign=0, hexpand=True))
-        total = Gtk.Label(css_classes=["dim-label", "numeric"])
+        total = Gtk.Label(css_classes=["alf-secondary", "numeric"])
         self._root.bind_property("count", total, "label", GObject.BindingFlags.SYNC_CREATE)
         everything.append(total)
         self.all_origins = Gtk.ListBox(css_classes=["navigation-sidebar"], hexpand=True)
         self.all_origins.append(everything)
+        self.all_origins.update_property([Gtk.AccessibleProperty.LABEL], [ALL_ORIGINS])
         self.all_origins.select_row(self.all_origins.get_row_at_index(0))
         self.all_origins.connect(
             "row-selected", lambda _list, row: row is not None and self._clear_origin()
@@ -494,9 +552,20 @@ class FlowBrowser(Gtk.Box):
 
     def _build_sequence(self) -> Gtk.Widget:
         self.store = Gio.ListStore(item_type=RowItem)
-        self.list = Gtk.ColumnView(css_classes=["data-table", "alf-flows"])
+        # Tab entra na lista e sai dela; entre as linhas, as setas. Com uma parada por
+        # linha, passar pela lista custava uma tecla por requisição.
+        self.list = Gtk.ColumnView(
+            css_classes=["data-table", "alf-flows"], tab_behavior=Gtk.ListTabBehavior.ITEM
+        )
+        self.list.update_property([Gtk.AccessibleProperty.LABEL], [tr("Requisições")])
         for title, prop, sort_key, width, kind in COLUMNS:
             self.list.append_column(_column(title, prop, sort_key, width, kind, self._on_row_menu))
+        self._size_columns()
+        settings = Gtk.Settings.get_default()
+        if settings is not None:  # texto maior ou outra fonte: mede de novo
+            for name in ("notify::gtk-xft-dpi", "notify::gtk-font-name"):
+                settings.connect(name, lambda *_: self._size_columns())
+        self._open_by_key(self.list, self._open_row_menu)
         self.selection = Gtk.MultiSelection(
             model=Gtk.SortListModel(
                 model=Gtk.FilterListModel(model=self.store, filter=self.filter),
@@ -508,7 +577,7 @@ class FlowBrowser(Gtk.Box):
         self.list.set_model(self.selection)
         self._scroller = Gtk.ScrolledWindow(child=self.list, vexpand=True)
 
-        clear = Gtk.Button(label="Limpar filtro", halign=Gtk.Align.CENTER, css_classes=["pill"])
+        clear = Gtk.Button(label=tr("Limpar filtro"), halign=Gtk.Align.CENTER, css_classes=["pill"])
         clear.connect("clicked", lambda _b: self.clear_filters())
         self.no_match = Adw.StatusPage(
             icon_name="edit-find-symbolic", child=clear, css_classes=["compact"]
@@ -534,6 +603,7 @@ class FlowBrowser(Gtk.Box):
         for index, name in enumerate(header_names):
             self.list.append_column(
                 Gtk.ColumnViewColumn(
+                    id=name,
                     title=name,
                     factory=bound_label_factory(
                         "extra", extra_index=index, on_menu=self._on_row_menu
@@ -559,19 +629,33 @@ class FlowBrowser(Gtk.Box):
             column = columns.get_item(position)
             if not isinstance(column, Gtk.ColumnViewColumn):
                 continue
-            title = column.get_title() or ""
-            column.set_visible(title not in hidden)
-            checks[title] = Gtk.CheckButton(label=title, active=title not in hidden)
-            checks[title].connect("toggled", on_toggled)
-            chooser.append(checks[title])
+            key = column.get_id() or ""
+            column.set_visible(key not in hidden)
+            checks[key] = Gtk.CheckButton(label=column.get_title(), active=key not in hidden)
+            checks[key].connect("toggled", on_toggled)
+            chooser.append(checks[key])
         self.columns_button.set_popover(Gtk.Popover(child=chooser))
         self._show_host_column()
 
+    def _size_columns(self) -> None:
+        """Largura das colunas curtas: o texto de exemplo (ou o título) na fonte em uso."""
+        columns = self.list.get_columns()
+        for position, (title, _prop, _key, sample, kind) in enumerate(COLUMNS):
+            column = columns.get_item(position)
+            if not isinstance(column, Gtk.ColumnViewColumn) or sample in (EXPAND, NATURAL):
+                continue
+            widest = max(
+                self.list.create_pango_layout(text).get_pixel_size()[0]
+                for text in (sample, tr(title))
+            )
+            column.set_fixed_width(widest + CELL_PADDING + (FLAG_SLOT if kind == "flagged" else 0))
+
     def visible_column_titles(self) -> list[str]:
+        """As colunas à vista, pelo título original (o que fica salvo, seja qual for a língua)."""
         columns = self.list.get_columns()
         found = (columns.get_item(position) for position in range(columns.get_n_items()))
         return [
-            column.get_title() or ""
+            column.get_id() or ""
             for column in found
             if isinstance(column, Gtk.ColumnViewColumn) and column.get_visible()
         ]
@@ -600,12 +684,12 @@ class FlowBrowser(Gtk.Box):
             return
         text, origin = self.search.get_text().strip(), self.selected_node()
         self.no_match.set_title(
-            f"Nenhuma requisição corresponde a \u201c{text}\u201d"
+            tr("Nenhuma requisição corresponde a “{text}”").format(text=text)
             if text
-            else "Nenhuma requisição neste recorte"
+            else tr("Nenhuma requisição neste recorte")
         )
-        narrowing = [f"Origem: {origin.label}"] if origin else []
-        narrowing += ["Só em foco"] if self.only_focused.get_active() else []
+        narrowing = [tr("Origem: {label}").format(label=origin.label)] if origin else []
+        narrowing += [tr("Só em foco")] if self.only_focused.get_active() else []
         self.no_match.set_description(" · ".join(narrowing))
         self.results.set_visible_child_name("no-match")
 
@@ -682,16 +766,17 @@ class FlowBrowser(Gtk.Box):
         """Leva às pastas de cima o que mudou na requisição (pausou, liberou, falhou)."""
         if leaf.item is None or leaf.parent is None:
             return
-        paused, failed = _tally_of(leaf.item.row)
-        before_paused, before_failed = leaf.tallied
-        if (paused, failed) != leaf.tallied:
-            leaf.parent.tally(0, paused - before_paused, failed - before_failed)
-            leaf.tallied = (paused, failed)
+        now = _tally_of(leaf.item.row)
+        if now != leaf.tallied:
+            leaf.parent.tally(
+                0, *(after - before for after, before in zip(now, leaf.tallied, strict=True))
+            )
+            leaf.tallied = now
 
     def _detach(self, flow_id: str) -> None:
         node: Node | None = self._leaves.pop(flow_id, None)
         if node is not None and node.parent is not None:
-            node.parent.tally(-1, -node.tallied[0], -node.tallied[1])
+            node.parent.tally(-1, *(-value for value in node.tallied))
         # Remove a folha e as pastas que ficarem vazias por causa dela.
         while node is not None and node.parent is not None:
             parent = node.parent
@@ -838,6 +923,42 @@ class FlowBrowser(Gtk.Box):
         popover.set_parent(parent)
         parent.connect("destroy", lambda _parent: popover.unparent())
         return popover
+
+    @staticmethod
+    def _open_by_key(view: Gtk.Widget, open_menu: Callable[[], None]) -> None:
+        """Shift+F10 e a tecla Menu abrem o menu de contexto, como o clique direito."""
+
+        def run(_widget: Gtk.Widget, _args: object) -> bool:
+            open_menu()
+            return True
+
+        keys = Gtk.ShortcutController()
+        keys.add_shortcut(
+            Gtk.Shortcut(
+                trigger=Gtk.ShortcutTrigger.parse_string("<Shift>F10|Menu"),
+                action=Gtk.CallbackAction.new(run),
+            )
+        )
+        view.add_controller(keys)
+
+    def _focus_point(self, view: Gtk.Widget) -> tuple[Gtk.Widget, float, float]:
+        """Onde abrir o menu pelo teclado: embaixo da linha com o foco (ou no topo da lista)."""
+        root = view.get_root()
+        focus = root.get_focus() if isinstance(root, Gtk.Window) else None
+        found, bounds = focus.compute_bounds(view) if focus else (False, None)
+        if found and bounds is not None:
+            return view, bounds.get_x() + 24, bounds.get_y() + bounds.get_height()
+        return view, 24, 24
+
+    def _open_row_menu(self) -> None:
+        rows = self.selected_rows()
+        if rows:
+            self._popup(self.flow_popover, *self._focus_point(self.list))
+
+    def _open_origin_menu(self) -> None:
+        if self.selected_node() is not None:
+            self.selection.unselect_all()
+            self._popup(self.origin_popover, *self._focus_point(self.tree))
 
     @staticmethod
     def _popup(popover: Gtk.PopoverMenu | None, widget: Gtk.Widget, x: float, y: float) -> None:

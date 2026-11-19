@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from ..i18n import N_, tr
 from .location import Location, Target, any_matches
 from .schema import from_json, opt
 
@@ -32,18 +33,27 @@ REWRITE_KINDS = (
     "Response Status",
     "Body",
 )
-CUSTOM_PRESET = "Personalizado (usa os valores abaixo)"
-PROXY_AUTHENTICATIONS = ("nenhuma", "basic", "ntlm")
-HIGHLIGHT_COLORS = ("vermelho", "laranja", "amarelo", "verde", "azul", "roxo", "cinza")
+# Valores que ficam salvos na configuração: marcados com N_ e traduzidos só ao mostrar.
+CUSTOM_PRESET = N_("Personalizado (usa os valores abaixo)")
+PROXY_AUTHENTICATIONS = (N_("nenhuma"), "basic", "ntlm")
+HIGHLIGHT_COLORS = (
+    N_("vermelho"),
+    N_("laranja"),
+    N_("amarelo"),
+    N_("verde"),
+    N_("azul"),
+    N_("roxo"),
+    N_("cinza"),
+)
 
 
 @dataclass(frozen=True)
 class Scope:
     """Ferramenta que vale para tudo ou só para as localizações escolhidas."""
 
-    enabled: bool = opt(False, "Ativar")
-    only_selected: bool = opt(False, "Só nas localizações abaixo")
-    locations: tuple[Location, ...] = opt((), "Localizações")
+    enabled: bool = opt(False, tr("Ativar"))
+    only_selected: bool = opt(False, tr("Só nas localizações abaixo"))
+    locations: tuple[Location, ...] = opt((), tr("Localizações"))
 
     def covers(self, target: Target) -> bool:
         return self.enabled and (not self.only_selected or any_matches(self.locations, target))
@@ -51,35 +61,37 @@ class Scope:
 
 @dataclass(frozen=True)
 class Mirror(Scope):
-    directory: str = opt("", "Pasta onde salvar as respostas", "~/espelho")
+    directory: str = opt("", tr("Pasta onde salvar as respostas"), "~/espelho")
 
 
 @dataclass(frozen=True)
 class Breakpoint:
-    location: Location = opt(Location(), "Localização")
-    request: bool = opt(True, "Pausar na requisição")
-    response: bool = opt(False, "Pausar na resposta")
-    enabled: bool = opt(True, "Ativo")
+    location: Location = opt(Location(), tr("Localização"))
+    request: bool = opt(True, tr("Pausar na requisição"))
+    response: bool = opt(False, tr("Pausar na resposta"))
+    enabled: bool = opt(True, tr("Ativo"))
 
     def __str__(self) -> str:
         phases = " e ".join(
-            name for name, on in (("requisição", self.request), ("resposta", self.response)) if on
+            name
+            for name, on in ((tr("requisição"), self.request), (tr("resposta"), self.response))
+            if on
         )
-        return f"{self.location}  ({phases or 'nenhuma fase'})"
+        return f"{self.location}  ({phases or tr('nenhuma fase')})"
 
 
 @dataclass(frozen=True)
 class Breakpoints:
-    enabled: bool = opt(True, "Ativar breakpoints")
-    items: tuple[Breakpoint, ...] = opt((), "Breakpoints")
+    enabled: bool = opt(True, tr("Ativar breakpoints"))
+    items: tuple[Breakpoint, ...] = opt((), tr("Breakpoints"))
 
 
 @dataclass(frozen=True)
 class RemoteMap:
-    source: Location = opt(Location(), "De")
-    destination: Location = opt(Location(), "Para (campo vazio mantém o original)")
-    preserve_host: bool = opt(False, "Manter o cabeçalho Host original")
-    enabled: bool = opt(True, "Ativo")
+    source: Location = opt(Location(), tr("De"))
+    destination: Location = opt(Location(), tr("Para (campo vazio mantém o original)"))
+    preserve_host: bool = opt(False, tr("Manter o cabeçalho Host original"))
+    enabled: bool = opt(True, tr("Ativo"))
 
     def __str__(self) -> str:
         return f"{self.source}  →  {self.destination}"
@@ -87,16 +99,16 @@ class RemoteMap:
 
 @dataclass(frozen=True)
 class MapRemote:
-    enabled: bool = opt(True, "Ativar Map Remote")
-    items: tuple[RemoteMap, ...] = opt((), "Mapeamentos")
+    enabled: bool = opt(True, tr("Ativar Map Remote"))
+    items: tuple[RemoteMap, ...] = opt((), tr("Mapeamentos"))
 
 
 @dataclass(frozen=True)
 class LocalMap:
-    source: Location = opt(Location(), "De")
-    local_path: str = opt("", "Arquivo ou pasta local", "~/projeto/dist")
-    case_sensitive: bool = opt(True, "Nome do arquivo local diferencia maiúsculas")
-    enabled: bool = opt(True, "Ativo")
+    source: Location = opt(Location(), tr("De"))
+    local_path: str = opt("", tr("Arquivo ou pasta local"), "~/projeto/dist")
+    case_sensitive: bool = opt(True, tr("Nome do arquivo local diferencia maiúsculas"))
+    enabled: bool = opt(True, tr("Ativo"))
 
     def __str__(self) -> str:
         return f"{self.source}  →  {self.local_path}"
@@ -104,25 +116,25 @@ class LocalMap:
 
 @dataclass(frozen=True)
 class MapLocal:
-    enabled: bool = opt(True, "Ativar Map Local")
-    items: tuple[LocalMap, ...] = opt((), "Mapeamentos")
+    enabled: bool = opt(True, tr("Ativar Map Local"))
+    items: tuple[LocalMap, ...] = opt((), tr("Mapeamentos"))
 
 
 @dataclass(frozen=True)
 class RewriteRule:
-    kind: str = opt("Modify Header", "Tipo", choices=REWRITE_KINDS)
-    on_request: bool = opt(True, "Na requisição")
-    on_response: bool = opt(False, "Na resposta")
-    match_name: str = opt("", "Casar nome", "vazio casa qualquer um")
-    match_name_regex: bool = opt(False, "Nome é regex")
-    match_value: str = opt("", "Casar valor", "vazio casa qualquer um")
-    match_value_regex: bool = opt(False, "Valor é regex")
-    match_whole_value: bool = opt(False, "Casar o valor inteiro")
-    case_sensitive: bool = opt(False, "Diferenciar maiúsculas")
-    new_name: str = opt("", "Novo nome")
-    new_value: str = opt("", "Novo valor", "grupos da regex: $1, $2")
-    replace_all: bool = opt(True, "Substituir todas as ocorrências")
-    enabled: bool = opt(True, "Ativa")
+    kind: str = opt("Modify Header", tr("Tipo"), choices=REWRITE_KINDS)
+    on_request: bool = opt(True, tr("Na requisição"))
+    on_response: bool = opt(False, tr("Na resposta"))
+    match_name: str = opt("", tr("Casar nome"), tr("vazio casa qualquer um"))
+    match_name_regex: bool = opt(False, tr("Nome é regex"))
+    match_value: str = opt("", tr("Casar valor"), tr("vazio casa qualquer um"))
+    match_value_regex: bool = opt(False, tr("Valor é regex"))
+    match_whole_value: bool = opt(False, tr("Casar o valor inteiro"))
+    case_sensitive: bool = opt(False, tr("Diferenciar maiúsculas"))
+    new_name: str = opt("", tr("Novo nome"))
+    new_value: str = opt("", tr("Novo valor"), tr("grupos da regex: $1, $2"))
+    replace_all: bool = opt(True, tr("Substituir todas as ocorrências"))
+    enabled: bool = opt(True, tr("Ativa"))
 
     def __str__(self) -> str:
         match = ":".join(part for part in (self.match_name, self.match_value) if part)
@@ -132,36 +144,36 @@ class RewriteRule:
 
 @dataclass(frozen=True)
 class RewriteSet:
-    name: str = opt("Novo conjunto", "Nome")
-    enabled: bool = opt(True, "Ativo")
-    locations: tuple[Location, ...] = opt((), "Localizações (vazio = todas)")
-    rules: tuple[RewriteRule, ...] = opt((), "Regras")
+    name: str = opt("Novo conjunto", tr("Nome"))
+    enabled: bool = opt(True, tr("Ativo"))
+    locations: tuple[Location, ...] = opt((), tr("Localizações (vazio = todas)"))
+    rules: tuple[RewriteRule, ...] = opt((), tr("Regras"))
 
     def __str__(self) -> str:
-        return f"{self.name}  ({len(self.rules)} regras)"
+        return tr("{name}  ({count} regras)").format(name=self.name, count=len(self.rules))
 
 
 @dataclass(frozen=True)
 class Rewrite:
-    enabled: bool = opt(True, "Ativar Rewrite")
-    debug: bool = opt(False, "Registrar cada regra aplicada no log de erros")
-    sets: tuple[RewriteSet, ...] = opt((), "Conjuntos")
+    enabled: bool = opt(True, tr("Ativar Rewrite"))
+    debug: bool = opt(False, tr("Registrar cada regra aplicada no log de erros"))
+    sets: tuple[RewriteSet, ...] = opt((), tr("Conjuntos"))
 
 
 @dataclass(frozen=True)
 class HostFilter:
     """Block List ou Allow List."""
 
-    enabled: bool = opt(False, "Ativar")
-    drop_connection: bool = opt(False, "Derrubar a conexão em vez de responder 403")
-    locations: tuple[Location, ...] = opt((), "Localizações")
+    enabled: bool = opt(False, tr("Ativar"))
+    drop_connection: bool = opt(False, tr("Derrubar a conexão em vez de responder 403"))
+    locations: tuple[Location, ...] = opt((), tr("Localizações"))
 
 
 @dataclass(frozen=True)
 class DnsSpoof:
-    host: str = opt("", "Host", "api.exemplo.com ou *.exemplo.com")
-    address: str = opt("", "Endereço IP", "10.0.0.5")
-    enabled: bool = opt(True, "Ativo")
+    host: str = opt("", "Host", tr("api.exemplo.com ou *.exemplo.com"))
+    address: str = opt("", tr("Endereço IP"), "10.0.0.5")
+    enabled: bool = opt(True, tr("Ativo"))
 
     def __str__(self) -> str:
         return f"{self.host}  →  {self.address}"
@@ -169,27 +181,27 @@ class DnsSpoof:
 
 @dataclass(frozen=True)
 class DnsSpoofing:
-    enabled: bool = opt(True, "Ativar DNS Spoofing")
-    items: tuple[DnsSpoof, ...] = opt((), "Hosts")
+    enabled: bool = opt(True, tr("Ativar DNS Spoofing"))
+    items: tuple[DnsSpoof, ...] = opt((), tr("Hosts"))
 
 
 @dataclass(frozen=True)
 class NetworkProfile:
     """Uma condição de rede, com os mesmos parâmetros do Throttle do Charles."""
 
-    name: str = opt("Meu perfil", "Nome")
-    download_kbps: int = opt(0, "Download (kbps, 0 = sem limite)")
-    upload_kbps: int = opt(0, "Upload (kbps, 0 = sem limite)")
-    utilisation_down_percent: int = opt(100, "Utilização do download (%)")
-    utilisation_up_percent: int = opt(100, "Utilização do upload (%)")
-    latency_ms: int = opt(0, "Latência (ms), uma vez por requisição")
-    mtu_bytes: int = opt(1500, "MTU (bytes): a banda é entregue em pacotes deste tamanho")
+    name: str = opt("Meu perfil", tr("Nome"))
+    download_kbps: int = opt(0, tr("Download (kbps, 0 = sem limite)"))
+    upload_kbps: int = opt(0, tr("Upload (kbps, 0 = sem limite)"))
+    utilisation_down_percent: int = opt(100, tr("Utilização do download (%)"))
+    utilisation_up_percent: int = opt(100, tr("Utilização do upload (%)"))
+    latency_ms: int = opt(0, tr("Latência (ms), uma vez por requisição"))
+    mtu_bytes: int = opt(1500, tr("MTU (bytes): a banda é entregue em pacotes deste tamanho"))
     reliability_percent: int = opt(
-        100, "Confiabilidade (%): chance de uma mensagem de 10 KiB chegar inteira"
+        100, tr("Confiabilidade (%): chance de uma mensagem de 10 KiB chegar inteira")
     )
-    stability_percent: int = opt(100, "Estabilidade (%): chance de a conexão estar estável")
-    unstable_quality_min_percent: int = opt(100, "Qualidade mínima quando instável (%)")
-    unstable_quality_max_percent: int = opt(100, "Qualidade máxima quando instável (%)")
+    stability_percent: int = opt(100, tr("Estabilidade (%): chance de a conexão estar estável"))
+    unstable_quality_min_percent: int = opt(100, tr("Qualidade mínima quando instável (%)"))
+    unstable_quality_max_percent: int = opt(100, tr("Qualidade máxima quando instável (%)"))
 
     def __str__(self) -> str:
         return f"{self.name}  ({self.download_kbps}/{self.upload_kbps} kbps, {self.latency_ms} ms)"
@@ -223,16 +235,16 @@ BUILTIN_PROFILES = (
 
 @dataclass(frozen=True)
 class Throttle:
-    enabled: bool = opt(False, "Ativar Throttle")
-    preset: str = opt(CUSTOM_PRESET, "Perfil de rede", choices_from="preset_names")
+    enabled: bool = opt(False, tr("Ativar Throttle"))
+    preset: str = opt(CUSTOM_PRESET, tr("Perfil de rede"), choices_from="preset_names")
     custom: NetworkProfile = opt(
-        NetworkProfile(name=CUSTOM_PRESET), "Valores do perfil personalizado"
+        NetworkProfile(name=CUSTOM_PRESET), tr("Valores do perfil personalizado")
     )
     saved_profiles: tuple[NetworkProfile, ...] = opt(
-        (), "Perfis salvos (aparecem na lista de perfis ao reabrir as configurações)"
+        (), tr("Perfis salvos (aparecem na lista de perfis ao reabrir as configurações)")
     )
-    only_selected_hosts: bool = opt(False, "Só nos hosts abaixo")
-    hosts: tuple[Location, ...] = opt((), "Hosts")
+    only_selected_hosts: bool = opt(False, tr("Só nos hosts abaixo"))
+    hosts: tuple[Location, ...] = opt((), tr("Hosts"))
 
     def covers(self, target: Target) -> bool:
         return self.enabled and (not self.only_selected_hosts or any_matches(self.hosts, target))
@@ -252,16 +264,16 @@ class Throttle:
 
 @dataclass(frozen=True)
 class ReverseProxy:
-    listen_address: str = opt("", "Endereço local (vazio = o do proxy)", "127.0.0.1")
-    listen_port: int = opt(9000, "Porta local")
-    destination_host: str = opt("", "Host de destino", "api.exemplo.com")
-    destination_port: int = opt(443, "Porta de destino")
-    https: bool = opt(True, "Destino usa HTTPS")
-    preserve_host: bool = opt(False, "Manter o cabeçalho Host que o cliente mandou")
+    listen_address: str = opt("", tr("Endereço local (vazio = o do proxy)"), "127.0.0.1")
+    listen_port: int = opt(9000, tr("Porta local"))
+    destination_host: str = opt("", tr("Host de destino"), "api.exemplo.com")
+    destination_port: int = opt(443, tr("Porta de destino"))
+    https: bool = opt(True, tr("Destino usa HTTPS"))
+    preserve_host: bool = opt(False, tr("Manter o cabeçalho Host que o cliente mandou"))
     rewrite_redirects: bool = opt(
-        True, "Reescrever redirecionamentos para o destino como redirecionamentos para cá"
+        True, tr("Reescrever redirecionamentos para o destino como redirecionamentos para cá")
     )
-    enabled: bool = opt(True, "Ativo")
+    enabled: bool = opt(True, tr("Ativo"))
 
     @property
     def destination_url(self) -> str:
@@ -274,13 +286,13 @@ class ReverseProxy:
 
 @dataclass(frozen=True)
 class PortForward:
-    protocol: str = opt("tcp", "Protocolo", choices=("tcp", "udp"))
-    listen_address: str = opt("", "Endereço local (vazio = o do proxy)", "127.0.0.1")
-    listen_port: int = opt(15432, "Porta local")
-    end_port: int = opt(0, "Até a porta local (faixa; 0 = só uma)")
-    destination_host: str = opt("", "Host de destino", "banco.interno")
-    destination_port: int = opt(5432, "Porta de destino (a primeira, numa faixa)")
-    enabled: bool = opt(True, "Ativo")
+    protocol: str = opt("tcp", tr("Protocolo"), choices=("tcp", "udp"))
+    listen_address: str = opt("", tr("Endereço local (vazio = o do proxy)"), "127.0.0.1")
+    listen_port: int = opt(15432, tr("Porta local"))
+    end_port: int = opt(0, tr("Até a porta local (faixa; 0 = só uma)"))
+    destination_host: str = opt("", tr("Host de destino"), "banco.interno")
+    destination_port: int = opt(5432, tr("Porta de destino (a primeira, numa faixa)"))
+    enabled: bool = opt(True, tr("Ativo"))
 
     def port_pairs(self) -> list[tuple[int, int]]:
         """(porta local, porta de destino) de cada porta da faixa, em ordem."""
@@ -300,12 +312,12 @@ class PortForward:
 
 @dataclass(frozen=True)
 class ExternalProxy:
-    host: str = opt("", "Host (vazio = não usar)", "proxy.empresa")
-    port: int = opt(3128, "Porta")
-    authentication: str = opt("nenhuma", "Autenticação", choices=PROXY_AUTHENTICATIONS)
-    username: str = opt("", "Usuário")
-    password: str = opt("", "Senha")
-    domain: str = opt("", "Domínio (só NTLM, opcional)")
+    host: str = opt("", tr("Host (vazio = não usar)"), "proxy.empresa")
+    port: int = opt(3128, tr("Porta"))
+    authentication: str = opt("nenhuma", tr("Autenticação"), choices=PROXY_AUTHENTICATIONS)
+    username: str = opt("", tr("Usuário"))
+    password: str = opt("", tr("Senha"))
+    domain: str = opt("", tr("Domínio (só NTLM, opcional)"))
 
     @property
     def configured(self) -> bool:
@@ -316,41 +328,41 @@ class ExternalProxy:
 class ExternalProxies:
     """Proxies da rede pelos quais o Alfândega sai para a internet, como no Charles."""
 
-    http: ExternalProxy = opt(ExternalProxy(), "Proxy para HTTP")
-    https: ExternalProxy = opt(ExternalProxy(), "Proxy para HTTPS")
+    http: ExternalProxy = opt(ExternalProxy(), tr("Proxy para HTTP"))
+    https: ExternalProxy = opt(ExternalProxy(), tr("Proxy para HTTPS"))
     socks: ExternalProxy = opt(
         ExternalProxy(port=1080),
-        "Proxy SOCKS5, para o tráfego que não é HTTP(S), como o encaminhamento de portas",
+        tr("Proxy SOCKS5, para o tráfego que não é HTTP(S), como o encaminhamento de portas"),
     )
     bypass: tuple[str, ...] = opt(
-        (), "Não usar proxy externo para (host ou host:porta, aceita *)", "*.interno.com"
+        (), tr("Não usar proxy externo para (host ou host:porta, aceita *)"), "*.interno.com"
     )
 
 
 @dataclass(frozen=True)
 class Proxy:
-    socks_enabled: bool = opt(False, "Ativar proxy SOCKS5")
-    socks_port: int = opt(8889, "Porta SOCKS")
-    external: ExternalProxies = opt(ExternalProxies(), "Proxies externos")
+    socks_enabled: bool = opt(False, tr("Ativar proxy SOCKS5"))
+    socks_port: int = opt(8889, tr("Porta SOCKS"))
+    external: ExternalProxies = opt(ExternalProxies(), tr("Proxies externos"))
     http2: bool = opt(True, "Aceitar HTTP/2")
-    reverse_proxies: tuple[ReverseProxy, ...] = opt((), "Proxies reversos")
-    port_forwards: tuple[PortForward, ...] = opt((), "Encaminhamento de portas")
+    reverse_proxies: tuple[ReverseProxy, ...] = opt((), tr("Proxies reversos"))
+    port_forwards: tuple[PortForward, ...] = opt((), tr("Encaminhamento de portas"))
     allowed_clients: tuple[str, ...] = opt(
-        (), "Controle de acesso: IPs ou redes além de localhost", "192.168.0.0/24"
+        (), tr("Controle de acesso: IPs ou redes além de localhost"), "192.168.0.0/24"
     )
     dns_servers: tuple[str, ...] = opt(
-        (), "Resolver DNS externo: IPs dos servidores (vazio = o do sistema)", "1.1.1.1"
+        (), tr("Resolver DNS externo: IPs dos servidores (vazio = o do sistema)"), "1.1.1.1"
     )
-    extra_modes: tuple[str, ...] = opt((), "Modos extras do mitmproxy", "dns@5353")
+    extra_modes: tuple[str, ...] = opt((), tr("Modos extras do mitmproxy"), "dns@5353")
 
 
 @dataclass(frozen=True)
 class CertificateEntry:
-    host: str = opt("", "Host (aceita curinga)", "*.exemplo.com")
+    host: str = opt("", tr("Host (aceita curinga)"), "*.exemplo.com")
     path: str = opt(
-        "", "Arquivo: PKCS#12 (.p12/.pfx) ou PEM com chave e certificado", "~/certs/cliente.p12"
+        "", tr("Arquivo: PKCS#12 (.p12/.pfx) ou PEM com chave e certificado"), "~/certs/cliente.p12"
     )
-    password: str = opt("", "Senha do arquivo (se tiver)")
+    password: str = opt("", tr("Senha do arquivo (se tiver)"))
 
     def __str__(self) -> str:
         return f"{self.host}  →  {self.path}"
@@ -358,27 +370,27 @@ class CertificateEntry:
 
 @dataclass(frozen=True)
 class Ssl:
-    enabled: bool = opt(True, "Interceptar SSL (SSL Proxying)")
-    include: tuple[Location, ...] = opt((), "Interceptar só estes hosts (vazio = todos)")
-    exclude: tuple[Location, ...] = opt((), "Nunca interceptar estes hosts")
+    enabled: bool = opt(True, tr("Interceptar SSL (SSL Proxying)"))
+    include: tuple[Location, ...] = opt((), tr("Interceptar só estes hosts (vazio = todos)"))
+    exclude: tuple[Location, ...] = opt((), tr("Nunca interceptar estes hosts"))
     client_certificates: tuple[CertificateEntry, ...] = opt(
-        (), "Certificados de cliente por host (vale o primeiro que casar)"
+        (), tr("Certificados de cliente por host (vale o primeiro que casar)")
     )
     server_certificates: tuple[CertificateEntry, ...] = opt(
-        (), "Certificados de servidor próprios por host, no lugar dos gerados pelo proxy"
+        (), tr("Certificados de servidor próprios por host, no lugar dos gerados pelo proxy")
     )
-    ignore_server_errors: bool = opt(False, "Aceitar certificado inválido do servidor")
+    ignore_server_errors: bool = opt(False, tr("Aceitar certificado inválido do servidor"))
 
 
 @dataclass(frozen=True)
 class Recording:
-    max_body_megabytes: int = opt(0, "Não gravar corpos maiores que (MB, 0 = sem limite)")
-    max_flows: int = opt(0, "Máximo de requisições na sessão (0 = sem limite)")
+    max_body_megabytes: int = opt(0, tr("Não gravar corpos maiores que (MB, 0 = sem limite)"))
+    max_flows: int = opt(0, tr("Máximo de requisições na sessão (0 = sem limite)"))
     max_websocket_messages: int = opt(
-        0, "Máximo de mensagens WebSocket guardadas por conexão (0 = sem limite)"
+        0, tr("Máximo de mensagens WebSocket guardadas por conexão (0 = sem limite)")
     )
-    include: tuple[Location, ...] = opt((), "Gravar só estas localizações (vazio = todas)")
-    ignore: tuple[Location, ...] = opt((), "Nunca gravar estas localizações")
+    include: tuple[Location, ...] = opt((), tr("Gravar só estas localizações (vazio = todas)"))
+    ignore: tuple[Location, ...] = opt((), tr("Nunca gravar estas localizações"))
 
     def records(self, target: Target) -> bool:
         included = not self.include or any_matches(self.include, target)
@@ -389,8 +401,8 @@ class Recording:
 class ViewerMapping:
     """Qual formato usar na Visualização para um tipo de conteúdo (Viewer Mappings)."""
 
-    content_type: str = opt("", "Tipo de conteúdo", "application/vnd.minha-api+*")
-    view: str = opt("json", "Formato", "json, xml/html, hex dump, protobuf…")
+    content_type: str = opt("", tr("Tipo de conteúdo"), "application/vnd.minha-api+*")
+    view: str = opt("json", tr("Formato"), tr("json, xml/html, hex dump, protobuf…"))
 
     def __str__(self) -> str:
         return f"{self.content_type}  →  {self.view}"
@@ -398,9 +410,9 @@ class ViewerMapping:
 
 @dataclass(frozen=True)
 class Highlight:
-    location: Location = opt(Location(), "Localização")
-    color: str = opt("amarelo", "Cor", choices=HIGHLIGHT_COLORS)
-    enabled: bool = opt(True, "Ativo")
+    location: Location = opt(Location(), tr("Localização"))
+    color: str = opt("amarelo", tr("Cor"), choices=HIGHLIGHT_COLORS)
+    enabled: bool = opt(True, tr("Ativo"))
 
     def __str__(self) -> str:
         return f"{self.location}  ({self.color})"
@@ -408,33 +420,33 @@ class Highlight:
 
 @dataclass(frozen=True)
 class View:
-    focused: tuple[Location, ...] = opt((), "Hosts em foco")
-    highlights: tuple[Highlight, ...] = opt((), "Regras de destaque")
+    focused: tuple[Location, ...] = opt((), tr("Hosts em foco"))
+    highlights: tuple[Highlight, ...] = opt((), tr("Regras de destaque"))
     header_columns: tuple[str, ...] = opt(
-        (), "Colunas extras na lista: valor destes cabeçalhos", "User-Agent"
+        (), tr("Colunas extras na lista: valor destes cabeçalhos"), "User-Agent"
     )
     hidden_columns: tuple[str, ...] = opt(
-        ("Início", "Notas"), "Colunas escondidas na lista", "Notas"
+        ("Início", "Notas"), tr("Colunas escondidas na lista"), tr("Notas")
     )
     viewer_mappings: tuple[ViewerMapping, ...] = opt(
-        (), "Formato de visualização por tipo de conteúdo (quando estiver em auto)"
+        (), tr("Formato de visualização por tipo de conteúdo (quando estiver em auto)")
     )
 
 
 @dataclass(frozen=True)
 class AutoSave:
-    enabled: bool = opt(False, "Ativar Auto Save")
-    directory: str = opt("", "Pasta", "~/sessoes")
-    interval_minutes: int = opt(5, "Intervalo (minutos)")
-    file_format: str = opt("har", "Formato", choices=("har", "flows"))
-    clear_after_saving: bool = opt(True, "Limpar a sessão depois de salvar")
+    enabled: bool = opt(False, tr("Ativar Auto Save"))
+    directory: str = opt("", tr("Pasta"), "~/sessoes")
+    interval_minutes: int = opt(5, tr("Intervalo (minutos)"))
+    file_format: str = opt("har", tr("Formato"), choices=("har", "flows"))
+    clear_after_saving: bool = opt(True, tr("Limpar a sessão depois de salvar"))
 
 
 @dataclass(frozen=True)
 class ProtobufMapping:
-    location: Location = opt(Location(), "Localização")
-    message_type: str = opt("", "Tipo da mensagem", "pacote.Tipo")
-    delimited: bool = opt(False, "Lista delimitada por tamanho")
+    location: Location = opt(Location(), tr("Localização"))
+    message_type: str = opt("", tr("Tipo da mensagem"), "pacote.Tipo")
+    delimited: bool = opt(False, tr("Lista delimitada por tamanho"))
 
     def __str__(self) -> str:
         return f"{self.location}  →  {self.message_type}"
@@ -443,10 +455,10 @@ class ProtobufMapping:
 @dataclass(frozen=True)
 class Protobuf:
     descriptors: tuple[str, ...] = opt(
-        (), "Arquivos de descritores (.desc, do protoc --descriptor_set_out)", "~/api.desc"
+        (), tr("Arquivos de descritores (.desc, do protoc --descriptor_set_out)"), "~/api.desc"
     )
     mappings: tuple[ProtobufMapping, ...] = opt(
-        (), "Tipo por localização (quando o Content-Type não diz messageType)"
+        (), tr("Tipo por localização (quando o Content-Type não diz messageType)")
     )
 
 
@@ -454,9 +466,9 @@ class Protobuf:
 class RemoteControl:
     """Interface web em http://control.alfandega/ (acessada através do proxy)."""
 
-    enabled: bool = opt(False, "Ativar a interface web de controle")
-    username: str = opt("", "Usuário (vazio = acesso sem senha)")
-    password: str = opt("", "Senha")
+    enabled: bool = opt(False, tr("Ativar a interface web de controle"))
+    username: str = opt("", tr("Usuário (vazio = acesso sem senha)"))
+    password: str = opt("", tr("Senha"))
 
 
 @dataclass(frozen=True)
@@ -471,26 +483,26 @@ class Advanced:
 
 @dataclass(frozen=True)
 class Settings:
-    proxy: Proxy = opt(Proxy(), "Proxy")
+    proxy: Proxy = opt(Proxy(), tr("Proxy"))
     ssl: Ssl = opt(Ssl(), "SSL")
-    recording: Recording = opt(Recording(), "Gravação")
-    breakpoints: Breakpoints = opt(Breakpoints(), "Breakpoints")
+    recording: Recording = opt(Recording(), tr("Gravação"))
+    breakpoints: Breakpoints = opt(Breakpoints(), tr("Breakpoints"))
     map_remote: MapRemote = opt(MapRemote(), "Map Remote")
     map_local: MapLocal = opt(MapLocal(), "Map Local")
-    rewrite: Rewrite = opt(Rewrite(), "Rewrite")
+    rewrite: Rewrite = opt(Rewrite(), tr("Rewrite"))
     block_list: HostFilter = opt(HostFilter(), "Block List")
     allow_list: HostFilter = opt(HostFilter(), "Allow List")
     no_caching: Scope = opt(Scope(), "No Caching")
     block_cookies: Scope = opt(Scope(), "Block Cookies")
     dns_spoofing: DnsSpoofing = opt(DnsSpoofing(), "DNS Spoofing")
-    mirror: Mirror = opt(Mirror(), "Mirror")
+    mirror: Mirror = opt(Mirror(), tr("Mirror"))
     client_process: Scope = opt(Scope(), "Client Process")
-    throttle: Throttle = opt(Throttle(), "Throttle")
+    throttle: Throttle = opt(Throttle(), tr("Throttle"))
     auto_save: AutoSave = opt(AutoSave(), "Auto Save")
-    view: View = opt(View(), "Foco, destaques e colunas")
-    protobuf: Protobuf = opt(Protobuf(), "Protobuf")
-    remote_control: RemoteControl = opt(RemoteControl(), "Controle remoto")
-    advanced: Advanced = opt(Advanced(), "Avançado")
+    view: View = opt(View(), tr("Foco, destaques e colunas"))
+    protobuf: Protobuf = opt(Protobuf(), tr("Protobuf"))
+    remote_control: RemoteControl = opt(RemoteControl(), tr("Controle remoto"))
+    advanced: Advanced = opt(Advanced(), tr("Avançado"))
 
 
 def _hosts(names: object) -> list[dict[str, str]]:

@@ -15,12 +15,14 @@ from http.client import HTTPMessage
 from typing import IO
 from urllib.parse import urlsplit, urlunsplit
 
+from ..i18n import tr
+
 W3C_VALIDATOR = "https://validator.w3.org/nu/"
 MAX_REPLY_BYTES = 2_000_000
 
 _USER_AGENT = "alfandega-validate"  # genérico de propósito: nada da máquina ou do usuário
 _SUPPORTED = ("text/html", "application/xhtml+xml", "text/css", "image/svg+xml")
-_UNEXPECTED = "O validador devolveu uma resposta inesperada"
+_UNEXPECTED = tr("O validador devolveu uma resposta inesperada")
 
 
 @dataclass(frozen=True)
@@ -45,13 +47,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         newurl: str,
     ) -> urllib.request.Request | None:
         fp.close()
-        raise ValueError(f"ele redirecionou para {newurl}")
+        raise ValueError(tr("ele redirecionou para {newurl}").format(newurl=newurl))
 
 
 def _url(endpoint: str) -> str:
     parts = urlsplit(endpoint)
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise ValueError(f"Endereço de validador inválido: {endpoint}")
+        raise ValueError(tr("Endereço de validador inválido: {endpoint}").format(endpoint=endpoint))
     return urlunsplit(parts._replace(query="out=json", fragment=""))
 
 
@@ -65,13 +67,17 @@ def _post(url: str, content: bytes, content_type: str, timeout: float) -> bytes:
             body = reply.read(MAX_REPLY_BYTES + 1)
     except urllib.error.HTTPError as error:
         error.close()
-        raise ValueError(f"O validador respondeu HTTP {error.code}") from error
+        raise ValueError(tr("O validador respondeu HTTP {code}").format(code=error.code)) from error
     except (OSError, http.client.HTTPException, ValueError) as error:
         if isinstance(getattr(error, "reason", error), TimeoutError):
-            raise ValueError(f"O validador não respondeu em {timeout:g} s") from error
-        raise ValueError(f"Não foi possível falar com o validador: {error}") from error
+            raise ValueError(
+                tr("O validador não respondeu em {timeout:g} s").format(timeout=timeout)
+            ) from error
+        raise ValueError(
+            tr("Não foi possível falar com o validador: {error}").format(error=error)
+        ) from error
     if len(body) > MAX_REPLY_BYTES:
-        raise ValueError("A resposta do validador é grande demais")
+        raise ValueError(tr("A resposta do validador é grande demais"))
     return body
 
 
@@ -123,6 +129,8 @@ def validate(
     """
     media = content_type.partition(";")[0].strip().lower()
     if media not in _SUPPORTED:
-        shown = media or "conteúdo sem tipo"
-        raise ValueError(f"O validador só confere HTML, XHTML, CSS e SVG, não {shown}")
+        shown = media or tr("conteúdo sem tipo")
+        raise ValueError(
+            tr("O validador só confere HTML, XHTML, CSS e SVG, não {shown}").format(shown=shown)
+        )
     return _messages(_post(_url(endpoint), content, content_type, timeout))

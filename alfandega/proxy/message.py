@@ -9,6 +9,7 @@ from mitmproxy import http
 from mitmproxy.net.http import url as url_parser
 
 from ..core import http_text
+from ..i18n import tr
 
 # shortcut: corpo binário, grande ou fora de UTF-8 vira marcador e não é editável
 # (cabeçalhos fora de UTF-8 também não são tratados); trocar por editor hex/arquivo
@@ -18,7 +19,7 @@ MAX_EDITABLE_BYTES = 1_000_000
 
 def _body_text(msg: http.Message) -> str:
     content = msg.get_content(strict=False) or b""
-    marker = f"<corpo não editável aqui: {len(content)} bytes>"
+    marker = tr("<corpo não editável aqui: {len} bytes>").format(len=len(content))
     if b"\x00" in content or len(content) > MAX_EDITABLE_BYTES:
         return marker
     text = msg.get_text(strict=False) or ""
@@ -65,7 +66,7 @@ def apply_request_text(request: http.Request, text: str) -> None:
     parsed = http_text.parse(text)
     parts = parsed.first_line.split()
     if len(parts) < 2:
-        raise ValueError("A primeira linha deve ser: MÉTODO URL")
+        raise ValueError(tr("A primeira linha deve ser: MÉTODO URL"))
     method, url = parts[0], parts[1]
     url_parser.parse(url)
     request.method = method
@@ -81,7 +82,7 @@ def apply_response_text(response: http.Response, text: str) -> None:
     parsed = http_text.parse(text)
     parts = parsed.first_line.split(None, 2)
     if len(parts) < 2 or not parts[1].isdigit():
-        raise ValueError("A primeira linha deve ser: HTTP/x STATUS [motivo]")
+        raise ValueError(tr("A primeira linha deve ser: HTTP/x STATUS [motivo]"))
     response.status_code = int(parts[1])
     response.reason = parts[2] if len(parts) > 2 else ""
     _apply(response, parsed.headers, parsed.body)

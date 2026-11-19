@@ -39,6 +39,7 @@ from ..core.settings import (
     RewriteSet,
     Settings,
 )
+from ..i18n import tr
 from . import certificates, rewrite, routing, throttle
 from .client_process import process_of_local_port
 from .remote_control import is_control
@@ -71,26 +72,32 @@ def validate(settings: Settings) -> list[Network]:
         try:
             ipaddress.ip_address(spoof.address.strip())
         except ValueError:
-            raise ValueError(f"DNS Spoofing com IP inválido: {spoof}") from None
+            raise ValueError(
+                tr("DNS Spoofing com IP inválido: {spoof}").format(spoof=spoof)
+            ) from None
         if not spoof.host.strip():
-            raise ValueError("DNS Spoofing sem host")
+            raise ValueError(tr("DNS Spoofing sem host"))
     for remote in settings.map_remote.items:
         if remote.destination.port and not remote.destination.port.isdigit():
-            raise ValueError(f"Map Remote com porta de destino inválida: {remote}")
+            raise ValueError(
+                tr("Map Remote com porta de destino inválida: {remote}").format(remote=remote)
+            )
     for rule_set in settings.rewrite.sets:
         for rule in rule_set.rules:
             rewrite.validate(rule)
     routing.validate(settings.proxy.external)
     for server in settings.proxy.dns_servers:
         if not _is_ip(server.strip()):
-            raise ValueError(f"Servidor DNS inválido (use o IP): {server!r}")
+            raise ValueError(
+                tr("Servidor DNS inválido (use o IP): {server!r}").format(server=server)
+            )
     try:
         return [
             ipaddress.ip_network(network.strip(), strict=False)
             for network in settings.proxy.allowed_clients
         ]
     except ValueError as error:
-        raise ValueError(f"Controle de acesso inválido: {error}") from None
+        raise ValueError(tr("Controle de acesso inválido: {error}").format(error=error)) from None
 
 
 def map_remote(rule: RemoteMap, request: http.Request, target: Target) -> bool:
@@ -193,7 +200,7 @@ def mirror_path(root: Path, request: http.Request) -> Path:
         parts[-1] = safe(f"{parts[-1]}?{query}")
     target = root.joinpath(safe(request.pretty_host), *parts)
     if not target.resolve().is_relative_to(root.resolve()):
-        raise ValueError(f"Caminho de espelho fora da pasta: {target}")
+        raise ValueError(tr("Caminho de espelho fora da pasta: {target}").format(target=target))
     return target
 
 
@@ -247,7 +254,7 @@ class Tools:
         if mapped.is_loopback or any(mapped in network for network in self._allowed_networks):
             self._pace_connection(client, client, "down")
             return
-        client.error = "bloqueado pelo controle de acesso"
+        client.error = tr("bloqueado pelo controle de acesso")
         self._on_client_refused(str(mapped))
         log.warning(
             "Conexão de %s recusada. Para liberar, adicione o IP em "
@@ -382,7 +389,7 @@ class Tools:
             flow.kill()
         else:
             flow.response = http.Response.make(
-                403, "Bloqueado pelo Alfândega", {"content-type": "text/plain; charset=utf-8"}
+                403, tr("Bloqueado pelo Alfândega"), {"content-type": "text/plain; charset=utf-8"}
             )
         return True
 

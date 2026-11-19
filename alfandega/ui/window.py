@@ -23,12 +23,13 @@ from .. import system_proxy  # noqa: E402
 from ..core import paths  # noqa: E402
 from ..core import settings as settings_store  # noqa: E402
 from ..core.settings import Settings  # noqa: E402
+from ..i18n import tr  # noqa: E402
 from ..observability import RecentProblems  # noqa: E402
 from ..proxy.certificates import export_root  # noqa: E402
 from ..proxy.engine import Engine, FlowRow, Side, view_names  # noqa: E402
 from .amf_editor import open_amf_editor  # noqa: E402
 from .detail import DetailPanel, MessageEditor  # noqa: E402
-from .flow_actions import Action, FlowActions, enable_actions  # noqa: E402
+from .flow_actions import FLOW_MENU, ORIGIN_MENU, RULES, FlowActions, build_menu  # noqa: E402
 from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
 from .profiles_dialog import open_profiles  # noqa: E402
@@ -43,12 +44,26 @@ CA_CERTIFICATE = CA_DIRECTORY / "mitmproxy-ca-cert.pem"
 # shortcut: comando do p11-kit (Arch/Manjaro/Fedora); em Debian/Ubuntu é
 # update-ca-certificates. Detectar a distro quando alguém usar fora daqui.
 CA_INSTALL_COMMAND = f"sudo trust anchor --store {CA_CERTIFICATE}"
-BREAKPOINT_TITLE = "Pausar por filtro"
+BREAKPOINT_TITLE = tr("Pausar por filtro")
 BREAKPOINT_EXAMPLE = "~d api.exemplo.com & ~q"
-BREAKPOINT_HINT = "~q só a requisição, ~s só a resposta. Enter aplica; vazio desliga."
+BREAKPOINT_HINT = tr("~q só a requisição, ~s só a resposta. Enter aplica; vazio desliga.")
 COMPOSE_TEMPLATE = "GET https://exemplo.com/ HTTP/1.1\nUser-Agent: Alfandega\nAccept: */*\n\n"
 
 
+# ação → (teclas, o que faz); o app registra as teclas e o diálogo de atalhos as lista
+SHORTCUTS = {
+    "win.find": ("<Ctrl>f", tr("Filtrar requisições")),
+    "win.replay": ("<Ctrl>r", tr("Reenviar a requisição aberta")),
+    "win.break-here": ("<Ctrl>b", tr("Breakpoint nesta URL")),
+    "win.remove-selected": ("Delete", tr("Remover as selecionadas")),
+    "win.clear": ("<Ctrl>k", tr("Limpar a sessão")),
+    "win.new-session": ("<Ctrl>t", tr("Nova sessão")),
+    "win.open": ("<Ctrl>o", tr("Abrir sessão")),
+    "win.save": ("<Ctrl>s", tr("Salvar sessão")),
+    "win.compose": ("<Ctrl>n", tr("Nova requisição")),
+    "win.settings": ("<Ctrl>comma", tr("Configurações")),
+    "win.shortcuts": ("<Ctrl>question", tr("Atalhos de teclado")),
+}
 APP_ICON = "io.github.alfandega"
 ICONS_DIRECTORY = Path(__file__).with_name("icons")
 
@@ -79,16 +94,16 @@ class EmptyState(Adw.Bin):
     ) -> None:
         super().__init__()
         self._address = address
-        self.resume = Gtk.Button(label="Retomar a gravação")
+        self.resume = Gtk.Button(label=tr("Retomar a gravação"))
         self.resume.connect("clicked", lambda _b: on_resume())
-        self.copy_address = Gtk.Button(label="Copiar endereço do proxy")
+        self.copy_address = Gtk.Button(label=tr("Copiar endereço do proxy"))
         self.copy_address.connect("clicked", lambda _b: on_copy_address())
-        copy_ca = Gtk.Button(label="Copiar comando de instalação do certificado")
+        copy_ca = Gtk.Button(label=tr("Copiar comando de instalação do certificado"))
         copy_ca.connect("clicked", lambda _b: on_copy_ca_command())
         buttons = [self.resume, self.copy_address, copy_ca]
         if offer_system_proxy:
             buttons.append(
-                Gtk.Button(label="Usar como proxy do sistema", action_name="win.system-proxy")
+                Gtk.Button(label=tr("Usar como proxy do sistema"), action_name="win.system-proxy")
             )
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
         for button in buttons:
@@ -103,12 +118,14 @@ class EmptyState(Adw.Bin):
         self.resume.set_visible(not recording)
         for button, primary in ((self.resume, not recording), (self.copy_address, recording)):
             (button.add_css_class if primary else button.remove_css_class)("suggested-action")
-        self.page.set_title(EMPTY_TITLE if recording else "Gravação pausada")
+        self.page.set_title(EMPTY_TITLE if recording else tr("Gravação pausada"))
         self.page.set_description(
-            f"Aponte o navegador ou o app para o proxy em {self._address}.\n"
-            "Para ver HTTPS, instale o certificado do Alfândega no sistema (uma vez só)."
+            tr(
+                "Aponte o navegador ou o app para o proxy em {address}.\nPara ver "
+                "HTTPS, instale o certificado do Alfândega no sistema (uma vez só)."
+            ).format(address=self._address)
             if recording
-            else "Nada é registrado enquanto a gravação está pausada."
+            else tr("Nada é registrado enquanto a gravação está pausada.")
         )
 
 
@@ -136,7 +153,6 @@ class Window(Adw.ApplicationWindow):
         self.sessions: dict[int, FlowBrowser] = {}
         self.next_session = 1
         self.actions = FlowActions(self)
-        self.single_flow_actions: list[Gio.SimpleAction] = []
         self.toggles: list[tuple[Gtk.ToggleButton, Callable[[Settings], bool]]] = []
         self.system_proxy = system_proxy.SystemProxy() if system_proxy.is_available() else None
         self._build()
@@ -197,10 +213,10 @@ class Window(Adw.ApplicationWindow):
         )
         layout = Adw.ToolbarView(content=paned)
         layout.add_top_bar(self._build_header())
-        self.ca_banner = Adw.Banner(button_label="Copiar comando de instalação")
+        self.ca_banner = Adw.Banner(button_label=tr("Copiar comando de instalação"))
         self.ca_banner.connect("button-clicked", lambda _banner: self._copy_ca_command())
         layout.add_top_bar(self.ca_banner)
-        self.access_banner = Adw.Banner(button_label="Liberar este endereço")
+        self.access_banner = Adw.Banner(button_label=tr("Liberar este endereço"))
         self.access_banner.connect("button-clicked", lambda _banner: self._allow_refused_client())
         self.refused_client = ""
         layout.add_top_bar(self.access_banner)
@@ -226,18 +242,6 @@ class Window(Adw.ApplicationWindow):
         action.connect("activate", lambda *_: handler())
         self.add_action(action)
         return action
-
-    def _menu(
-        self, sections: tuple[tuple[Action, ...], ...]
-    ) -> tuple[Gio.Menu, list[Gio.SimpleAction]]:
-        menu, actions = Gio.Menu(), []
-        for entries in sections:
-            section = Gio.Menu()
-            for label, name, handler in entries:
-                actions.append(self._action(name, handler))
-                section.append(label, f"win.{name}")
-            menu.append_section(None, section)
-        return menu, actions
 
     def _setting_toggle(
         self,
@@ -266,30 +270,35 @@ class Window(Adw.ApplicationWindow):
         return button
 
     def _build_header(self) -> Adw.HeaderBar:
-        self.title_widget = Adw.WindowTitle(title="Alfândega", subtitle="proxy iniciando…")
+        self.title_widget = Adw.WindowTitle(title=tr("Alfândega"), subtitle=tr("proxy iniciando…"))
         header = Adw.HeaderBar(title_widget=self.title_widget)
         self.record_button = Gtk.ToggleButton(
             icon_name="media-record-symbolic",
             active=True,
             css_classes=["flat", "alf-tool"],
-            tooltip_text="Gravando — clique para pausar",
+            tooltip_text=tr("Gravando — clique para pausar"),
         )
+        # Nome fixo para o leitor de tela; ligado ou não é o estado do botão (a dica muda).
+        self.record_button.update_property([Gtk.AccessibleProperty.LABEL], [tr("Gravar")])
         self.record_button.connect("toggled", self._on_record_toggled)
-        clear = Gtk.Button(icon_name="edit-clear-all-symbolic", tooltip_text="Limpar a sessão")
-        clear.connect("clicked", lambda _b: self.clear())
+        clear = Gtk.Button(
+            icon_name="edit-clear-all-symbolic",
+            tooltip_text=tr("Limpar a sessão"),
+            action_name="win.clear",
+        )
         for widget in (
             self.record_button,
             clear,
             self._setting_toggle(
-                "Throttle",
-                "Simular rede lenta",
+                tr("Throttle"),
+                tr("Simular rede lenta"),
                 lambda s: s.throttle.enabled,
                 lambda s, on: replace(s, throttle=replace(s.throttle, enabled=on)),
             ),
             self._build_breakpoints(),
             self._setting_toggle(
                 "SSL",
-                "Interceptar HTTPS (SSL Proxying)",
+                tr("Interceptar HTTPS (SSL Proxying)"),
                 lambda s: s.ssl.enabled,
                 lambda s, on: replace(s, ssl=replace(s.ssl, enabled=on)),
             ),
@@ -297,53 +306,69 @@ class Window(Adw.ApplicationWindow):
             header.pack_start(widget)
 
         self._action("find", self._focus_search)
-        menu, _ = self._menu(
-            (
-                (
-                    ("Nova sessão", "new-session", lambda: self._show_session(self.new_session())),
-                    ("Nova requisição…", "compose", self._open_compose),
-                    ("Abrir sessão…", "open", self._open_session),
-                    ("Salvar sessão…", "save", lambda: self._save_session(only_selected=False)),
-                    (
-                        "Exportar selecionadas…",
-                        "export-selected",
-                        lambda: self._save_session(only_selected=True),
-                    ),
-                ),
-                (
-                    ("Configurações…", "settings", self._open_settings),
-                    ("Perfis…", "profiles", self._open_profiles),
-                    ("Importar configurações…", "import-settings", self._import_settings),
-                    ("Exportar configurações…", "export-settings", self._export_settings),
-                ),
-                (
-                    ("Conexões ativas…", "connections", self._open_connections),
-                    ("Exportar gráfico…", "export-chart", self._export_chart),
-                    ("Log de erros…", "error-log", self._open_error_log),
-                    ("Endereços desta máquina…", "addresses", self._open_addresses),
-                ),
-                (
-                    ("Salvar certificado raiz…", "save-ca", self._save_ca),
-                    ("Importar certificado raiz…", "import-ca", self._import_ca),
-                    ("Copiar comando de instalação da CA", "ca", self._copy_ca_command),
-                    ("Gerar novo certificado raiz…", "reset-ca", self._reset_ca),
-                ),
-            )
+        self._action("clear", self.clear)
+        # O diálogo de atalhos é do libadwaita 1.8; antes dele, o item não aparece.
+        help_section = (("shortcuts",),) if hasattr(Adw, "ShortcutsDialog") else ()
+        if help_section:
+            self._action("shortcuts", self._open_shortcuts)
+        actions = (
+            (tr("Nova sessão"), "new-session", lambda: self._show_session(self.new_session())),
+            (tr("Abrir sessão…"), "open", self._open_session),
+            (tr("Salvar sessão…"), "save", lambda: self._save_session(only_selected=False)),
+            (tr("Exportar selecionadas…"), "export-selected", lambda: self._save_session(True)),
+            (tr("Exportar gráfico…"), "export-chart", self._export_chart),
+            (tr("Nova requisição…"), "compose", self._open_compose),
+            (tr("Configurações…"), "settings", self._open_settings),
+            (tr("Perfis…"), "profiles", self._open_profiles),
+            (tr("Importar configurações…"), "import-settings", self._import_settings),
+            (tr("Exportar configurações…"), "export-settings", self._export_settings),
+            (tr("Salvar…"), "save-ca", self._save_ca),
+            (tr("Importar…"), "import-ca", self._import_ca),
+            (tr("Copiar comando de instalação"), "ca", self._copy_ca_command),
+            (tr("Gerar um novo…"), "reset-ca", self._reset_ca),
+            (tr("Conexões ativas…"), "connections", self._open_connections),
+            (tr("Log de erros…"), "error-log", self._open_error_log),
+            (tr("Endereços desta máquina…"), "addresses", self._open_addresses),
         )
+        for _label, name, handler in actions:
+            self._action(name, handler)
+        labels = {name: label for label, name, _handler in actions}
+        labels |= {
+            "system-proxy": tr("Usar como proxy do sistema (GNOME)"),
+            "shortcuts": tr("Atalhos de teclado"),
+        }
+        system = ("system-proxy",) if self.system_proxy else ()
         if self.system_proxy:
             toggle = Gio.SimpleAction.new_stateful(
                 "system-proxy", None, GLib.Variant.new_boolean(False)
             )
             toggle.connect("activate", self._on_system_proxy)
             self.add_action(toggle)
-            menu.append("Usar como proxy do sistema (GNOME)", "win.system-proxy")
+        # Agrupado como no GNOME: sessão, configuração, sistema e ajuda.
+        menu = build_menu(
+            (
+                ("new-session", "open", "save", "export-selected", "export-chart", "compose"),
+                (
+                    "settings",
+                    "profiles",
+                    (tr("Importar e exportar"), ("import-settings", "export-settings")),
+                ),
+                (
+                    (tr("Certificado raiz"), ("save-ca", "import-ca", "ca", "reset-ca")),
+                    (tr("Diagnóstico"), ("connections", "error-log", "addresses")),
+                    *system,
+                ),
+                *help_section,
+            ),
+            labels,
+        )
         header.pack_end(
-            Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu")
+            Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=tr("Menu"))
         )
         self.paused_button = Gtk.Button(
             visible=False,
             css_classes=["accent"],
-            tooltip_text="Ir para a requisição pausada, que espera por você",
+            tooltip_text=tr("Ir para a requisição pausada, que espera por você"),
         )
         self.paused_button.connect("clicked", lambda _b: self._show_next_paused())
         header.pack_end(self.paused_button)
@@ -352,13 +377,17 @@ class Window(Adw.ApplicationWindow):
     def _build_breakpoints(self) -> Gtk.Widget:
         """O alternador das localizações configuradas e, na seta, o breakpoint por filtro."""
         toggle = self._setting_toggle(
-            "Breakpoints",
-            "Pausar nas localizações configuradas",
+            tr("Breakpoints"),
+            tr("Pausar nas localizações configuradas"),
             lambda s: s.breakpoints.enabled,
             lambda s, on: replace(s, breakpoints=replace(s.breakpoints, enabled=on)),
         )
         self.breakpoint_entry = Gtk.Entry(placeholder_text=BREAKPOINT_EXAMPLE, width_chars=34)
         self.breakpoint_entry.connect("activate", self._on_breakpoint)
+        self.breakpoint_entry.update_property(
+            [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
+            [BREAKPOINT_TITLE, BREAKPOINT_HINT],
+        )
         content = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=6,
@@ -371,7 +400,7 @@ class Window(Adw.ApplicationWindow):
         content.append(self.breakpoint_entry)
         content.append(
             Gtk.Label(
-                label=BREAKPOINT_HINT, xalign=0, wrap=True, css_classes=["caption", "dim-label"]
+                label=BREAKPOINT_HINT, xalign=0, wrap=True, css_classes=["caption", "alf-secondary"]
             )
         )
         self.breakpoint_filter = Gtk.MenuButton(
@@ -386,9 +415,11 @@ class Window(Adw.ApplicationWindow):
         return box
 
     def _show_subtitle(self) -> None:
-        address = f"proxy em {self.host}:{self.port}"
+        address = tr("proxy em {host}:{port}").format(host=self.host, port=self.port)
         recording = self.record_button.get_active()
-        self.title_widget.set_subtitle(address if recording else f"gravação pausada · {address}")
+        self.title_widget.set_subtitle(
+            address if recording else tr("gravação pausada · {address}").format(address=address)
+        )
 
     def _show_next_paused(self) -> None:
         """Leva à próxima requisição pausada, começando pela sessão aberta."""
@@ -404,32 +435,35 @@ class Window(Adw.ApplicationWindow):
 
     def _build_flow_bar(self) -> Gtk.Widget:
         self.resume_button = Gtk.Button(
-            label="Continuar",
+            label=tr("Continuar"),
             css_classes=["suggested-action"],
-            tooltip_text="Aplica a edição e libera o flow pausado",
+            tooltip_text=tr("Aplica a edição e libera o flow pausado"),
         )
         self.resume_button.connect("clicked", lambda _b: self._resume())
-        self.kill_button = Gtk.Button(label="Descartar", css_classes=["destructive-action"])
+        self.kill_button = Gtk.Button(label=tr("Descartar"), css_classes=["destructive-action"])
         self.kill_button.connect("clicked", lambda _b: self._kill())
         self.release_button = Gtk.Button(
-            label="Sem editar", tooltip_text="Libera o flow pausado ignorando as edições"
+            label=tr("Sem editar"), tooltip_text=tr("Libera o flow pausado ignorando as edições")
         )
         self.release_button.connect("clicked", lambda _b: self._release_unchanged())
         self.replay_button = Gtk.Button(
-            label="Reenviar", tooltip_text="Envia a requisição como está no editor"
+            label=tr("Reenviar"), tooltip_text=tr("Envia a requisição como está no editor")
         )
         self.replay_button.connect("clicked", lambda _b: self.replay())
 
-        menu, self.single_flow_actions = self._menu(self.actions.sections())
-        selection_menu, _ = self._menu((self.actions.selection_section(),))
-        menu.append_section(None, selection_menu)
-        # O mesmo menu abre no clique direito de uma requisição; o das origens só tem as
-        # ações que fazem sentido para um host ou uma pasta.
-        self.flow_menu = menu
-        self.origin_actions = [name for _label, name, _handler in self.actions.sections()[1]]
-        self.origin_menu = Gio.Menu()
-        for label, name, _handler in self.actions.sections()[1]:
-            self.origin_menu.append(label, f"win.{name}")
+        for _label, name, handler in self.actions.simple():
+            self._action(name, handler)
+        for rule in RULES:  # com estado: o menu marca as regras que já existem
+            toggle = Gio.SimpleAction.new_stateful(rule.name, None, GLib.Variant.new_boolean(False))
+            toggle.connect(
+                "activate", lambda _a, _p, name=rule.name: self.actions.toggle_rule(name)
+            )
+            self.add_action(toggle)
+        # O mesmo menu abre no botão "⋮" e no clique direito de uma requisição; o das
+        # origens só tem o que faz sentido para um host ou uma pasta.
+        labels = self.actions.labels()
+        self.flow_menu = menu = build_menu(FLOW_MENU, labels)
+        self.origin_menu = build_menu(ORIGIN_MENU, labels)
         # Primeira linha: o que está aberto e o que dá para fazer com ele.
         self.flow_status = Gtk.Label(valign=Gtk.Align.CENTER)
         self.flow_title = Gtk.Label(
@@ -440,7 +474,7 @@ class Window(Adw.ApplicationWindow):
             self.flow_status,
             self.flow_title,
             Gtk.MenuButton(
-                icon_name="view-more-symbolic", menu_model=menu, tooltip_text="Mais ações"
+                icon_name="view-more-symbolic", menu_model=menu, tooltip_text=tr("Mais ações")
             ),
             self.replay_button,
         ):
@@ -494,7 +528,7 @@ class Window(Adw.ApplicationWindow):
         self.next_session += 1
         empty = EmptyState(
             f"{self.host}:{self.port}",
-            lambda: self.copy(f"{self.host}:{self.port}", "Endereço do proxy copiado"),
+            lambda: self.copy(f"{self.host}:{self.port}", tr("Endereço do proxy copiado")),
             self._copy_ca_command,
             lambda: self.record_button.set_active(True),
             bool(self.system_proxy),
@@ -508,7 +542,7 @@ class Window(Adw.ApplicationWindow):
         browser.has_focus_rules = bool(self.settings.view.focused)
         self._configure_columns(browser)
         self.sessions[number] = browser
-        self.tabs.append(browser).set_title(title or f"Sessão {number}")
+        self.tabs.append(browser).set_title(title or tr("Sessão {number}").format(number=number))
         return number
 
     def _show_session(self, number: int) -> None:
@@ -527,7 +561,9 @@ class Window(Adw.ApplicationWindow):
         """Sem requisições o detalhe some (o estado vazio ocupa a janela); e conta as pausadas."""
         self.right.set_visible(bool(self.browser.items))
         paused = sum(browser.paused_count() for browser in self.sessions.values())
-        self.paused_button.set_label("1 pausada" if paused == 1 else f"{paused} pausadas")
+        self.paused_button.set_label(
+            tr("1 pausada") if paused == 1 else tr("{paused} pausadas").format(paused=paused)
+        )
         self.paused_button.set_visible(paused > 0)
 
     def _on_close_session(self, tabs: Adw.TabView, page: Adw.TabPage) -> bool:
@@ -575,9 +611,9 @@ class Window(Adw.ApplicationWindow):
     def _on_record_toggled(self, button: Gtk.ToggleButton) -> None:
         self.engine.recording = button.get_active()
         button.set_tooltip_text(
-            "Gravando — clique para pausar"
+            tr("Gravando — clique para pausar")
             if button.get_active()
-            else "Pausado — clique para gravar"
+            else tr("Pausado — clique para gravar")
         )
         self._show_subtitle()
         for browser in self.sessions.values():
@@ -600,15 +636,21 @@ class Window(Adw.ApplicationWindow):
             return
         lost = []
         if paused:
-            lost.append("1 requisição pausada" if paused == 1 else f"{paused} requisições pausadas")
+            lost.append(
+                tr("1 requisição pausada")
+                if paused == 1
+                else tr("{paused} requisições pausadas").format(paused=paused)
+            )
         if notes:
-            lost.append("1 nota" if notes == 1 else f"{notes} notas")
+            lost.append(tr("1 nota") if notes == 1 else tr("{notes} notas").format(notes=notes))
         dialog = Adw.AlertDialog(
-            heading="Limpar a sessão?",
-            body=f"A sessão tem {' e '.join(lost)}. Limpar descarta tudo, sem desfazer.",
+            heading=tr("Limpar a sessão?"),
+            body=tr("A sessão tem {join}. Limpar descarta tudo, sem desfazer.").format(
+                join=tr(" e ").join(lost)
+            ),
         )
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("clear", "Limpar")
+        dialog.add_response("cancel", tr("Cancelar"))
+        dialog.add_response("clear", tr("Limpar"))
         dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.connect("response", lambda _dialog, response: response == "clear" and clear_now())
         dialog.present(self)
@@ -648,7 +690,9 @@ class Window(Adw.ApplicationWindow):
         def loaded(count: int) -> None:
             browser.set_loading("")
             self._show_session(session)
-            self.toast(f"{count} requisições carregadas de {path.name}")
+            self.toast(
+                tr("{count} requisições carregadas de {name}").format(count=count, name=path.name)
+            )
 
         def failed() -> None:
             self.tabs.close_page(self.tabs.get_page(self.sessions[session]))
@@ -661,7 +705,7 @@ class Window(Adw.ApplicationWindow):
     def _save_session(self, only_selected: bool) -> None:
         only = {row.id for row in self.browser.selected_rows()} if only_selected else None
         if only_selected and not only:
-            self.toast("Nenhuma requisição selecionada")
+            self.toast(tr("Nenhuma requisição selecionada"))
             return
         session = self.current_session()
         # .har abre em qualquer ferramenta; .csv é um resumo; o resto é o formato do mitmproxy.
@@ -669,7 +713,9 @@ class Window(Adw.ApplicationWindow):
             True,
             "sessao.har",
             lambda path: self.toast(
-                f"{self.engine.save_session(path, only, session)} requisições salvas em {path.name}"
+                tr("{save_session} requisições salvas em {name}").format(
+                    save_session=self.engine.save_session(path, only, session), name=path.name
+                )
             ),
         )
 
@@ -720,29 +766,23 @@ class Window(Adw.ApplicationWindow):
             self.flow_status.set_css_classes(list(item.pill_classes))
             self.flow_title.set_label(f"{row.method} {row.host.removeprefix('https://')}{row.path}")
         elif len(selected) > 1:
-            self.flow_title.set_label(f"{len(selected)} requisições selecionadas")
+            self.flow_title.set_label(
+                tr("{len} requisições selecionadas").format(len=len(selected))
+            )
         else:
             self.flow_title.set_label(
-                f"{browser.scope().label or ALL_ORIGINS}: nenhuma selecionada"
+                tr("{valor}: nenhuma selecionada").format(
+                    valor=browser.scope().label or ALL_ORIGINS
+                )
             )
         self.flow_title.set_tooltip_text(self.flow_title.get_label())
-        enable_actions(self.single_flow_actions, bool(row))
-        for name in self.origin_actions:  # valem também para a origem escolhida
-            action = self.lookup_action(name)
-            if isinstance(action, Gio.SimpleAction):
-                action.set_enabled(bool(row or node))
-        for name, enabled in (
-            ("compare", len(selected) == 2),
-            ("save-all-bodies", bool(selected)),
-            ("copy-flows", bool(selected)),
-            ("paste-flows", bool(self.actions.copied_flows)),
-            ("remove-selected", bool(selected)),
-            ("clear-others", bool(selected)),
-            ("export-selected", bool(selected)),
-        ):
+        available = self.actions.availability(bool(row), bool(node), len(selected))
+        available["export-selected"] = bool(selected)
+        for name, enabled in available.items():
             action = self.lookup_action(name)
             if isinstance(action, Gio.SimpleAction):
                 action.set_enabled(enabled)
+        self.actions.sync_rule_states()
         detail = None
         if row:
             try:
@@ -751,7 +791,7 @@ class Window(Adw.ApplicationWindow):
                 detail = None  # descartado pelo limite de gravação neste instante
         summary = ""
         if detail is None and len(selected) > 1:
-            summary = f"{len(selected)} requisições selecionadas"
+            summary = tr("{len} requisições selecionadas").format(len=len(selected))
         elif detail is None:
             # Sem nada selecionado, o detalhe resume o que a lista mostra (origem ou sessão).
             summary = summary_of(node or browser.scope())
@@ -761,8 +801,8 @@ class Window(Adw.ApplicationWindow):
         self.detail.chart.set_rows(charted, row.id if row else "")
         if paused and detail:
             self.detail.stack.set_visible_child_name("response" if detail.response else "request")
-            side = "resposta" if detail.response else "requisição"
-            self.paused_label.set_label(f"Pausada na {side}")
+            side = tr("resposta") if detail.response else tr("requisição")
+            self.paused_label.set_label(tr("Pausada na {side}").format(side=side))
 
     def run(self, action: Callable[[], object]) -> bool:
         """Roda uma ação; erro vira aviso na tela em vez de sumir no terminal."""
@@ -773,7 +813,7 @@ class Window(Adw.ApplicationWindow):
             self.toast(str(error))
         except Exception as error:
             log.exception("Falha inesperada")
-            self.toast(f"Falha inesperada: {error}")
+            self.toast(tr("Falha inesperada: {error}").format(error=error))
         return False
 
     def in_background[T](
@@ -837,7 +877,11 @@ class Window(Adw.ApplicationWindow):
         try:
             text = self.engine.protobuf_text(flow_id, side, editor.body_override)
         except ValueError as error:
-            self.toast(f"Só corpos AMF ou Protobuf com descritor são editáveis aqui: {error}")
+            self.toast(
+                tr("Só corpos AMF ou Protobuf com descritor são editáveis aqui: {error}").format(
+                    error=error
+                )
+            )
             return
         view = text_view()
         view.get_buffer().set_text(text)
@@ -850,7 +894,7 @@ class Window(Adw.ApplicationWindow):
             editor.set_body_override(body)
             return None
 
-        form_dialog(self, "Editar Protobuf", scrolled(view), "Aplicar", apply)
+        form_dialog(self, "Editar Protobuf", scrolled(view), tr("Aplicar"), apply)
 
     def _edit_amf(self, editor: MessageEditor, flow_id: str, side: Side) -> None:
         body = editor.body_override
@@ -872,13 +916,13 @@ class Window(Adw.ApplicationWindow):
         if row and self.run(
             lambda: self.engine.replay(row.id, request.text(), body=request.body_override)
         ):
-            self.toast("Requisição reenviada")
+            self.toast(tr("Requisição reenviada"))
 
     def _save_notes(self, notes: str) -> None:
         row = self.browser.current()
         if row and self.run(lambda: self.engine.set_notes(row.id, notes)):
             self.detail.notes.get_buffer().set_modified(False)
-            self.toast("Nota salva")
+            self.toast(tr("Nota salva"))
 
     # --- composição e configurações -------------------------------------------
 
@@ -893,7 +937,16 @@ class Window(Adw.ApplicationWindow):
                 return str(error)
             return None
 
-        form_dialog(self, "Nova requisição", scrolled(view), "Enviar", send)
+        form_dialog(self, tr("Nova requisição"), scrolled(view), tr("Enviar"), send)
+
+    def _open_shortcuts(self) -> None:
+        dialog = Adw.ShortcutsDialog()
+        section = Adw.ShortcutsSection()
+        for action, (keys, title) in SHORTCUTS.items():
+            if self.lookup_action(action.removeprefix("win.")) is not None:
+                section.add(Adw.ShortcutsItem(title=title, accelerator=keys))
+        dialog.add(section)
+        dialog.present(self)
 
     def _open_settings(self) -> None:
         open_settings(self, self.settings, self.apply_settings)
@@ -914,7 +967,7 @@ class Window(Adw.ApplicationWindow):
             settings_store.save(CONFIG_PATH, new)
         except OSError as error:
             log.exception("Não consegui salvar %s", CONFIG_PATH)
-            return f"Aplicado, mas não foi salvo: {error}"
+            return tr("Aplicado, mas não foi salvo: {error}").format(error=error)
         return None
 
     def _adopt_settings(self, new: Settings) -> None:
@@ -931,18 +984,19 @@ class Window(Adw.ApplicationWindow):
                 # As linhas chegam reemitidas pelo motor; a árvore é remontada depois delas.
                 GLib.idle_add(browser.rebuild_tree)
         self._restart_auto_save()
+        self.actions.sync_rule_states()
 
     def _import_settings(self) -> None:
         def load(path: Path) -> None:
             error = self.apply_settings(settings_store.load(path))
-            self.toast(error or f"Configurações importadas de {path.name}")
+            self.toast(error or tr("Configurações importadas de {name}").format(name=path.name))
 
         self.choose_file(False, "", load)
 
     def _export_settings(self) -> None:
         def write(path: Path) -> None:
             settings_store.save(path, self.settings)
-            self.toast(f"Configurações exportadas para {path.name}")
+            self.toast(tr("Configurações exportadas para {name}").format(name=path.name))
 
         self.choose_file(True, "alfandega-config.json", write)
 
@@ -953,14 +1007,16 @@ class Window(Adw.ApplicationWindow):
         if self.run(lambda: self.engine.set_breakpoint(expression)):
             entry.remove_css_class("error")
             active = bool(expression.strip())
-            self.toast("Breakpoint ativo" if active else "Breakpoint desligado")
+            self.toast(tr("Breakpoint ativo") if active else tr("Breakpoint desligado"))
             # Com o campo dentro do popover, a seta é quem mostra que há um filtro valendo.
             if active:
                 self.breakpoint_filter.add_css_class("alf-on")
             else:
                 self.breakpoint_filter.remove_css_class("alf-on")
             self.breakpoint_filter.set_tooltip_text(
-                f"Pausando em: {expression.strip()}" if active else BREAKPOINT_TITLE
+                tr("Pausando em: {strip}").format(strip=expression.strip())
+                if active
+                else BREAKPOINT_TITLE
             )
             self.breakpoint_filter.popdown()
         else:
@@ -970,7 +1026,9 @@ class Window(Adw.ApplicationWindow):
         """Outra máquina tentou usar o proxy: pergunta, como o Charles, se pode liberar."""
         self.refused_client = address
         self.access_banner.set_title(
-            f"{address} tentou usar o proxy e foi recusado pelo controle de acesso."
+            tr("{address} tentou usar o proxy e foi recusado pelo controle de acesso.").format(
+                address=address
+            )
         )
         self.access_banner.set_revealed(True)
 
@@ -987,22 +1045,27 @@ class Window(Adw.ApplicationWindow):
         # Só até o usuário dispensar: app com certificate pinning falharia para sempre.
         if not self.ca_banner_dismissed:
             self.ca_banner.set_title(
-                f"{host} recusou o certificado do proxy, então nada dele aparece na lista. "
-                "Instale a CA do Alfândega no sistema (uma vez) e reinicie o navegador."
+                tr(
+                    "{host} recusou o certificado do proxy, então nada dele aparece na "
+                    "lista. Instale a CA do Alfândega no sistema (uma vez) e reinicie o "
+                    "navegador."
+                ).format(host=host)
             )
             self.ca_banner.set_revealed(True)
 
     def _copy_ca_command(self) -> None:
         self.ca_banner_dismissed = True
         self.ca_banner.set_revealed(False)
-        self.copy(CA_INSTALL_COMMAND, "Comando copiado: cole num terminal e reinicie o navegador")
+        self.copy(
+            CA_INSTALL_COMMAND, tr("Comando copiado: cole num terminal e reinicie o navegador")
+        )
 
     def _save_ca(self) -> None:
         """PEM (.pem/.crt), DER (.cer/.der) ou PKCS#12 com a chave (.p12/.pfx, pede senha)."""
 
         def export(path: Path, password: str = "") -> None:
             export_root(CA_DIRECTORY, path, password)
-            self.toast(f"Certificado salvo em {path.name}")
+            self.toast(tr("Certificado salvo em {name}").format(name=path.name))
 
         def write(path: Path) -> None:
             if path.suffix.lower() not in (".p12", ".pfx"):
@@ -1010,12 +1073,14 @@ class Window(Adw.ApplicationWindow):
                 return
             entry = Gtk.PasswordEntry(show_peek_icon=True)
             dialog = Adw.AlertDialog(
-                heading="Senha do arquivo PKCS#12",
-                body="O arquivo leva a chave privada do certificado raiz: proteja-o com uma senha.",
+                heading=tr("Senha do arquivo PKCS#12"),
+                body=tr(
+                    "O arquivo leva a chave privada do certificado raiz: proteja-o com uma senha."
+                ),
                 extra_child=entry,
             )
-            dialog.add_response("cancel", "Cancelar")
-            dialog.add_response("save", "Salvar")
+            dialog.add_response("cancel", tr("Cancelar"))
+            dialog.add_response("save", tr("Salvar"))
             dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
             dialog.connect(
                 "response",
@@ -1032,25 +1097,27 @@ class Window(Adw.ApplicationWindow):
 
         def install(path: Path) -> None:
             install_root_certificate(path, CA_DIRECTORY)
-            self.toast("Certificado raiz importado; feche e abra o Alfândega para usá-lo")
+            self.toast(tr("Certificado raiz importado; feche e abra o Alfândega para usá-lo"))
 
         self.choose_file(False, "", install)
 
     def _reset_ca(self) -> None:
         dialog = Adw.AlertDialog(
-            heading="Gerar novo certificado raiz?",
-            body="O certificado atual é apagado e outro é criado na próxima vez que o "
-            "Alfândega abrir. Você terá de instalar o novo no sistema e nos aparelhos.",
+            heading=tr("Gerar novo certificado raiz?"),
+            body=tr(
+                "O certificado atual é apagado e outro é criado na próxima vez que o "
+                "Alfândega abrir. Você terá de instalar o novo no sistema e nos aparelhos."
+            ),
         )
-        dialog.add_response("cancel", "Cancelar")
-        dialog.add_response("reset", "Apagar o atual")
+        dialog.add_response("cancel", tr("Cancelar"))
+        dialog.add_response("reset", tr("Apagar o atual"))
         dialog.set_response_appearance("reset", Adw.ResponseAppearance.DESTRUCTIVE)
 
         def on_response(_dialog: Adw.AlertDialog, response: str) -> None:
             if response == "reset" and self.run(
                 lambda: [file.unlink() for file in CA_DIRECTORY.glob("mitmproxy-ca*")]
             ):
-                self.toast("Certificado apagado; feche e abra o Alfândega para gerar o novo")
+                self.toast(tr("Certificado apagado; feche e abra o Alfândega para gerar o novo"))
 
         dialog.connect("response", on_response)
         dialog.present(self)
@@ -1064,9 +1131,9 @@ class Window(Adw.ApplicationWindow):
             self.system_proxy.enable("127.0.0.1", self.port)
         action.set_state(GLib.Variant.new_boolean(self.system_proxy.enabled))
         self.toast(
-            "O sistema agora usa o Alfândega como proxy"
+            tr("O sistema agora usa o Alfândega como proxy")
             if self.system_proxy.enabled
-            else "Proxy do sistema restaurado"
+            else tr("Proxy do sistema restaurado")
         )
 
     def _show_text(self, title: str, text: str) -> None:
@@ -1082,32 +1149,43 @@ class Window(Adw.ApplicationWindow):
         addresses = "\n".join(f"{address}:{self.port}" for address in local_addresses())
         only_local = self.host in ("127.0.0.1", "localhost", "::1")
         hint = (
-            "\n\nO proxy está aceitando só esta máquina. Para outros aparelhos, abra com "
-            "--listen-host 0.0.0.0 e libere o IP deles no Controle de acesso."
+            tr(
+                "\n\nO proxy está aceitando só esta máquina. Para outros aparelhos, abra com "
+                "--listen-host 0.0.0.0 e libere o IP deles no Controle de acesso."
+            )
             if only_local
-            else "\n\nNo aparelho, use um destes como proxy HTTP e abra http://mitm.it para "
-            "instalar o certificado."
+            else tr(
+                "\n\nNo aparelho, use um destes como proxy HTTP e abra http://mitm.it para "
+                "instalar o certificado."
+            )
         )
-        self._show_text("Endereços desta máquina", (addresses or "Nenhum endereço de rede.") + hint)
+        self._show_text(
+            tr("Endereços desta máquina"), (addresses or tr("Nenhum endereço de rede.")) + hint
+        )
 
     def _export_chart(self) -> None:
         def write(path: Path) -> None:
             self.detail.chart.export_png(path)
-            self.toast(f"Gráfico salvo em {path.name}")
+            self.toast(tr("Gráfico salvo em {name}").format(name=path.name))
 
         self.choose_file(True, "grafico.png", write)
 
     def _open_connections(self) -> None:
         self.run(
             lambda: self._show_text(
-                "Conexões ativas",
-                "\n".join(self.engine.active_connections()) or "Nenhuma conexão aberta agora.",
+                tr("Conexões ativas"),
+                "\n".join(self.engine.active_connections()) or tr("Nenhuma conexão aberta agora."),
             )
         )
 
     def _open_error_log(self) -> None:
-        entries = "\n".join(self.recent_problems.entries) or "Nenhum aviso ou erro até agora."
-        self._show_text("Log de erros", f"{entries}\n\nLog completo: {self.log_file}")
+        entries = "\n".join(self.recent_problems.entries) or tr("Nenhum aviso ou erro até agora.")
+        self._show_text(
+            tr("Log de erros"),
+            tr("{entries}\n\nLog completo: {log_file}").format(
+                entries=entries, log_file=self.log_file
+            ),
+        )
 
     def toast(self, message: str) -> None:
         self.toasts.add_toast(Adw.Toast(title=message))
@@ -1152,7 +1230,9 @@ def install_root_certificate(source: Path, ca_directory: Path) -> None:
     """
     content = source.read_text(errors="replace")
     if "PRIVATE KEY-----" not in content or "-----BEGIN CERTIFICATE-----" not in content:
-        raise ValueError("O arquivo precisa ter a chave privada e o certificado em PEM, juntos.")
+        raise ValueError(
+            tr("O arquivo precisa ter a chave privada e o certificado em PEM, juntos.")
+        )
     ca_directory.mkdir(parents=True, exist_ok=True)
     for derived in ca_directory.glob("mitmproxy-ca*"):
         derived.unlink()

@@ -16,6 +16,7 @@ from ..core import http_text  # noqa: E402
 from ..core.amf import amf_tree  # noqa: E402
 from ..core.body_tree import body_tree  # noqa: E402
 from ..core.http_text import MessageText, Pair  # noqa: E402
+from ..i18n import tr  # noqa: E402
 from ..proxy.engine import FlowDetail, Side  # noqa: E402
 from .chart import TimelineChart  # noqa: E402
 from .forms import scrolled, text_view  # noqa: E402
@@ -35,15 +36,15 @@ def _with_headers(message: MessageText, pairs: list[Pair]) -> MessageText:
 
 HEADERS_PART: tuple[str, str, PartReader, PartWriter] = (
     "headers",
-    "Cabeçalhos",
+    tr("Cabeçalhos"),
     lambda message: list(message.headers),
     _with_headers,
 )
 REQUEST_PARTS = (
     HEADERS_PART,
-    ("query", "Query", http_text.query_pairs, http_text.with_query),
-    ("cookies", "Cookies", http_text.cookie_pairs, http_text.with_cookies),
-    ("form", "Formulário", http_text.form_pairs, http_text.with_form),
+    ("query", tr("Query"), http_text.query_pairs, http_text.with_query),
+    ("cookies", tr("Cookies"), http_text.cookie_pairs, http_text.with_cookies),
+    ("form", tr("Formulário"), http_text.form_pairs, http_text.with_form),
 )
 
 
@@ -56,7 +57,7 @@ class PairTable(Gtk.Box):
         self._loading = False
         self._entries: list[tuple[Gtk.Entry, Gtk.Entry]] = []
         self._rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
-        add = Gtk.Button(label="Adicionar", halign=Gtk.Align.START, margin_start=6)
+        add = Gtk.Button(label=tr("Adicionar"), halign=Gtk.Align.START, margin_start=6)
         add.connect("clicked", lambda _b: self._add_row("", "", notify=True))
         self.append(scrolled(self._rows))
         self.append(add)
@@ -80,8 +81,8 @@ class PairTable(Gtk.Box):
 
     def _add_row(self, name: str, value: str, notify: bool) -> None:
         box = Gtk.Box(spacing=6, margin_top=2, margin_bottom=2, margin_start=6, margin_end=6)
-        name_entry = Gtk.Entry(text=name, placeholder_text="nome", width_chars=24)
-        value_entry = Gtk.Entry(text=value, placeholder_text="valor", hexpand=True)
+        name_entry = Gtk.Entry(text=name, placeholder_text=tr("nome"), width_chars=24)
+        value_entry = Gtk.Entry(text=value, placeholder_text=tr("valor"), hexpand=True)
         remove = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"])
         entries = (name_entry, value_entry)
         self._entries.append(entries)
@@ -130,13 +131,15 @@ class PropertySheet(Gtk.Grid):
             parts = re.split(r" {2,}", line.strip(), maxsplit=1)
             labelled = len(parts) == 2
             if labelled:
-                name = Gtk.Label(label=parts[0], xalign=0, yalign=0, css_classes=["dim-label"])
+                name = Gtk.Label(label=parts[0], xalign=0, yalign=0, css_classes=["alf-secondary"])
                 self.attach(name, 0, row, 1, 1)
+            # Selecionável com o mouse, mas fora do Tab: com foco, cada valor era uma parada.
             value = Gtk.Label(
                 label=parts[-1],
                 xalign=0,
                 hexpand=True,
                 selectable=True,
+                focusable=False,
                 wrap=True,
                 wrap_mode=Pango.WrapMode.WORD_CHAR,
             )
@@ -183,10 +186,11 @@ class MessageEditor(Gtk.Box):
             self._tables[name] = PairTable(lambda pairs, part=name: self._write_part(part, pairs))
             self.stack.add_titled(self._tables[name], name, title)
         self.stack.connect("notify::visible-child-name", lambda *_: self._load_table())
-        format_json = Gtk.Button(label="Formatar JSON", tooltip_text="Reindenta o corpo")
+        format_json = Gtk.Button(label=tr("Formatar JSON"), tooltip_text=tr("Reindenta o corpo"))
         format_json.connect("clicked", lambda _b: self._format_json())
         edit_body = Gtk.Button(
-            label="Editar corpo…", tooltip_text="Edita corpos binários AMF ou Protobuf por campo"
+            label=tr("Editar corpo…"),
+            tooltip_text=tr("Edita corpos binários AMF ou Protobuf por campo"),
         )
         edit_body.connect("clicked", lambda _b: on_edit_body(self))
         bar = Gtk.Box(spacing=6, margin_start=6, margin_end=6, margin_bottom=6)
@@ -213,7 +217,9 @@ class MessageEditor(Gtk.Box):
 
     def set_body_override(self, body: bytes) -> None:
         """Guarda o corpo binário editado e mostra no texto bruto que ele vai substituir o atual."""
-        marker = f"<corpo binário editado: {len(body)} bytes; vai assim ao continuar ou reenviar>"
+        marker = tr(
+            "<corpo binário editado: {len} bytes; vai assim ao continuar ou reenviar>"
+        ).format(len=len(body))
         if self._edit(lambda message: replace(message, body=marker)):
             self.body_override = body
 
@@ -241,7 +247,9 @@ class MessageEditor(Gtk.Box):
         try:
             self._tables[part].set_pairs(self._parts[part][0](http_text.parse(self.text())))
         except ValueError as error:
-            self._toast(f"Corrija o texto bruto antes de usar a tabela: {error}")
+            self._toast(
+                tr("Corrija o texto bruto antes de usar a tabela: {error}").format(error=error)
+            )
             self.stack.set_visible_child_name("raw")
 
 
@@ -268,7 +276,7 @@ class DetailPanel(Gtk.Box):
         self.websocket = text_view(editable=False)
         self.notes = text_view()
 
-        self.side_dropdown = Gtk.DropDown.new_from_strings(["Resposta", "Requisição"])
+        self.side_dropdown = Gtk.DropDown.new_from_strings([tr("Resposta"), tr("Requisição")])
         self.view_dropdown = Gtk.DropDown.new_from_strings(self._view_names)
         pretty_controls = Gtk.Box(spacing=6, margin_start=6, margin_end=6, margin_bottom=6)
         for dropdown in (self.side_dropdown, self.view_dropdown):
@@ -282,7 +290,7 @@ class DetailPanel(Gtk.Box):
         pretty_page.append(pretty_controls)
         pretty_page.append(self.pretty_stack)
 
-        save_notes = Gtk.Button(label="Salvar nota", halign=Gtk.Align.END, margin_end=6)
+        save_notes = Gtk.Button(label=tr("Salvar nota"), halign=Gtk.Align.END, margin_end=6)
         save_notes.connect("clicked", lambda _b: on_save_notes(self.notes.get_buffer().props.text))
         self.chart = TimelineChart()
         notes_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
@@ -291,13 +299,13 @@ class DetailPanel(Gtk.Box):
 
         self.stack = Gtk.Stack()
         for name, title, page in (
-            ("overview", "Visão geral", scrolled(self.overview)),
-            ("request", "Requisição", self.request),
-            ("response", "Resposta", self.response),
-            ("pretty", "Visualização", pretty_page),
+            ("overview", tr("Visão geral"), scrolled(self.overview)),
+            ("request", tr("Requisição"), self.request),
+            ("response", tr("Resposta"), self.response),
+            ("pretty", tr("Visualização"), pretty_page),
             ("websocket", "WebSocket", scrolled(self.websocket)),
-            ("notes", "Notas", notes_page),
-            ("chart", "Gráfico", scrolled(self.chart)),
+            ("notes", tr("Notas"), notes_page),
+            ("chart", tr("Gráfico"), scrolled(self.chart)),
         ):
             self.stack.add_titled(page, name, title)
         self.switcher, self.tabs = compact_tabs(self.stack)
@@ -352,10 +360,12 @@ class DetailPanel(Gtk.Box):
 
     def _show_tree(self, detail: FlowDetail) -> None:
         text = detail.response if self.side() == "response" and detail.response else detail.request
-        problem = "O corpo não é JSON, XML nem AMF."
+        problem = tr("O corpo não é JSON, XML nem AMF.")
         try:
             if len(detail.amf) > MAX_AMF_TREE_BYTES:
-                raise ValueError("Pacote AMF grande demais para a árvore; use o formato hex dump.")
+                raise ValueError(
+                    tr("Pacote AMF grande demais para a árvore; use o formato hex dump.")
+                )
             if detail.amf:
                 tree = amf_tree(detail.amf)
             else:

@@ -39,6 +39,7 @@ from mitmproxy.tools.dump import DumpMaster
 from ..core.http_text import status_line
 from ..core.location import Target, any_matches, wildcard_matches
 from ..core.settings import Settings
+from ..i18n import tr
 from ..observability import monitored
 from . import charles_export, charles_io, pcap_io, protobuf_view
 from .message import (
@@ -80,6 +81,8 @@ class FlowRow:
     session: int
     extra: tuple[str, ...]
     """Valor dos cabeçalhos pedidos em View.header_columns, na mesma ordem."""
+    breakpoint: bool = False
+    """Um breakpoint ligado (por localização ou pelo filtro) pausaria esta requisição."""
 
 
 @dataclass(frozen=True)
@@ -120,12 +123,12 @@ def _overview(flow: http.HTTPFlow) -> str:
     client, server = flow.client_conn, flow.server_conn
     lines = [
         ("URL", request.pretty_url),
-        ("Método", request.method),
-        ("Status", status_line(response.status_code, response.reason) if response else "—"),
-        ("Protocolo", request.http_version),
-        ("Tipo", response.headers.get("content-type", "—") if response else "—"),
-        ("Cliente", _address(client.peername)),
-        ("Servidor", _address(server.peername or server.address)),
+        (tr("Método"), request.method),
+        (tr("Status"), status_line(response.status_code, response.reason) if response else "—"),
+        (tr("Protocolo"), request.http_version),
+        (tr("Tipo"), response.headers.get("content-type", "—") if response else "—"),
+        (tr("Cliente"), _address(client.peername)),
+        (tr("Servidor"), _address(server.peername or server.address)),
     ]
     if server.tls_version:
         lines.append(
@@ -136,22 +139,22 @@ def _overview(flow: http.HTTPFlow) -> str:
             )
         )
     lines += [
-        ("Tamanho req.", _size(request)),
-        ("Tamanho resp.", _size(response) if response else "—"),
-        ("Conexão", _ms(server.timestamp_start, server.timestamp_tcp_setup)),
+        (tr("Tamanho req."), _size(request)),
+        (tr("Tamanho resp."), _size(response) if response else "—"),
+        (tr("Conexão"), _ms(server.timestamp_start, server.timestamp_tcp_setup)),
         ("Handshake TLS", _ms(server.timestamp_tcp_setup, server.timestamp_tls_setup)),
-        ("Envio", _ms(request.timestamp_start, request.timestamp_end)),
-        ("Espera", _ms(request.timestamp_end, response.timestamp_start if response else None)),
+        (tr("Envio"), _ms(request.timestamp_start, request.timestamp_end)),
+        (tr("Espera"), _ms(request.timestamp_end, response.timestamp_start if response else None)),
         (
-            "Recebimento",
+            tr("Recebimento"),
             _ms(response.timestamp_start, response.timestamp_end) if response else "—",
         ),
-        ("Total", _ms(request.timestamp_start, response.timestamp_end if response else None)),
+        (tr("Total"), _ms(request.timestamp_start, response.timestamp_end if response else None)),
     ]
     if flow.is_replay:
-        lines.append(("Origem", "reenviado pelo Alfândega"))
+        lines.append((tr("Origem"), tr("reenviado pelo Alfândega")))
     if flow.error:
-        lines.append(("Erro", flow.error.msg))
+        lines.append((tr("Erro"), flow.error.msg))
     return "\n".join(f"{label:<15}{value}" for label, value in lines)
 
 
@@ -162,7 +165,11 @@ def _websocket(flow: http.HTTPFlow) -> str:
     for message in flow.websocket.messages:
         arrow = "→ enviado " if message.from_client else "← recebido"
         time = datetime.fromtimestamp(message.timestamp).strftime("%H:%M:%S.%f")[:-3]
-        body = message.text if message.is_text else f"<{len(message.content)} bytes binários>"
+        body = (
+            message.text
+            if message.is_text
+            else tr("<{len} bytes binários>").format(len=len(message.content))
+        )
         lines.append(f"{arrow}  {time}\n{body}\n")
     return "\n".join(lines)
 
@@ -289,14 +296,16 @@ class Engine:
         """Sobe o proxy. Levanta RuntimeError se a porta não abrir (ex.: já em uso)."""
         self._thread.start()
         if not self._ready.wait(timeout=10):
-            raise RuntimeError("O motor do proxy não iniciou; veja o log.")
+            raise RuntimeError(tr("O motor do proxy não iniciou; veja o log."))
         deadline = time.monotonic() + STARTUP_TIMEOUT_SECONDS
         while self.listen_port() is None:
             if time.monotonic() > deadline:
                 self.stop()
                 raise RuntimeError(
-                    f"Não consegui abrir a porta {self._port} em {self._host}. "
-                    "Ela já está em uso por outro programa (o Charles usa a 8888)?"
+                    tr(
+                        "Não consegui abrir a porta {port} em {host}. Ela já está em uso por "
+                        "outro programa (o Charles usa a 8888)?"
+                    ).format(port=self._port, host=self._host)
                 )
             time.sleep(0.05)
 
@@ -335,8 +344,18 @@ class Engine:
             self._emit(flow)
 
     def set_breakpoint(self, expression: str) -> None:
-        """Filtro do mitmproxy; vazio desliga. Levanta ValueError se inválido."""
-        self._breakpoint = flowfilter.parse(expression) if expression.strip() else None
+        """Filtro do mitmproxy; vazio desliga. Levanta ValueError se inválido.
+
+        Reemite as linhas, que mostram quais requisições ele pausaria.
+        """
+        parsed = flowfilter.parse(expression) if expression.strip() else None
+
+        def go() -> None:
+            self._breakpoint = parsed
+            for flow in self._flows.values():
+                self._emit(flow)
+
+        self._call(go)
 
     @monitored("motor.set_view_filter")
     def set_view_filter(self, expression: str) -> None:
@@ -476,7 +495,7 @@ class Engine:
                 second.request.pretty_url,
                 lineterm="",
             )
-            return "\n".join(lines) or "As duas trocas são idênticas."
+            return "\n".join(lines) or tr("As duas trocas são idênticas.")
 
         return self._call(read)
 
@@ -602,7 +621,7 @@ class Engine:
                 (h for h in self._connections() if h.client.id == flow.client_conn.id), None
             )
             if handler is None:
-                raise ValueError("A conexão desta requisição já foi encerrada.")
+                raise ValueError(tr("A conexão desta requisição já foi encerrada."))
             if flow.intercepted:
                 flow.resume()
             handler.close_connection(handler.client)
@@ -681,7 +700,9 @@ class Engine:
             try:
                 flows = io.read_flows_from_paths([str(path)])
             except exceptions.FlowReadException as error:
-                raise ValueError(f"Não consegui ler {path.name}: {error}") from error
+                raise ValueError(
+                    tr("Não consegui ler {name}: {error}").format(name=path.name, error=error)
+                ) from error
         loaded = [item for item in flows if isinstance(item, http.HTTPFlow) and item.request]
 
         def adopt() -> int:
@@ -831,6 +852,11 @@ class Engine:
         highlight = next(
             (h for h in view.highlights if h.enabled and h.location.matches(target)), None
         )
+        breakpoints = self._tools.settings.breakpoints
+        by_location = breakpoints.enabled and any(
+            item.enabled and (item.request or item.response) and item.location.matches(target)
+            for item in breakpoints.items
+        )
         return FlowRow(
             id=flow.id,
             method=request.method,
@@ -851,6 +877,7 @@ class Engine:
                 request.headers.get(name) or (response.headers.get(name, "") if response else "")
                 for name in view.header_columns
             ),
+            breakpoint=by_location or bool(self._breakpoint and self._breakpoint(flow)),
         )
 
     def _emit(self, flow: http.HTTPFlow, force: bool = False) -> None:

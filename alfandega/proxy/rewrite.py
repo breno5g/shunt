@@ -15,6 +15,7 @@ from mitmproxy import http
 
 from ..core.location import Target, any_matches
 from ..core.settings import Rewrite, RewriteRule, RewriteSet
+from ..i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +51,11 @@ def validate(rule: RewriteRule) -> None:
             try:
                 re.compile(pattern)
             except re.error as error:
-                raise ValueError(f"Regex inválida em Rewrite ({pattern!r}): {error}") from error
+                raise ValueError(
+                    tr("Regex inválida em Rewrite ({pattern!r}): {error}").format(
+                        pattern=pattern, error=error
+                    )
+                ) from error
 
 
 def replace_value(value: str, rule: RewriteRule) -> str | None:

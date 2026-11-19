@@ -8,6 +8,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GObject, Gtk  # noqa: E402
 
 from ..core.body_tree import TreeNode  # noqa: E402
+from ..i18n import tr  # noqa: E402
 from .flows import bound_label_factory  # noqa: E402
 
 
@@ -38,7 +39,7 @@ class BodyTreeView(Gtk.ScrolledWindow):
         self._root = Gio.ListStore(item_type=_Row)
         self._model = Gtk.TreeListModel.new(self._root, False, False, _children)
         view = Gtk.ColumnView(model=Gtk.NoSelection(model=self._model))
-        for title, prop, expander in (("Nome", "name", True), ("Valor", "value", False)):
+        for title, prop, expander in ((tr("Nome"), "name", True), (tr("Valor"), "value", False)):
             view.append_column(
                 Gtk.ColumnViewColumn(
                     title=title,

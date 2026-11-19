@@ -10,6 +10,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Pango  # noqa: E402
 
 from ..core.amf import AmfField, amf_fields, amf_with_fields  # noqa: E402
+from ..i18n import tr  # noqa: E402
 from .forms import form_dialog  # noqa: E402
 
 MAX_ROWS = 2000
@@ -21,7 +22,7 @@ class AmfFieldsEditor(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6)
         self._fields = fields
         self._entries: dict[str, Gtk.Entry] = {}
-        self.search = Gtk.SearchEntry(placeholder_text="Filtrar pelo caminho", margin_start=6)
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Filtrar pelo caminho"), margin_start=6)
         self.search.connect("search-changed", lambda _e: self._render())
         self._rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         self._note = Gtk.Label(xalign=0, wrap=True, margin_start=6)
@@ -63,7 +64,9 @@ class AmfFieldsEditor(Gtk.Box):
             self._rows.append(row)
         hidden = len(shown) - MAX_ROWS
         self._note.set_label(
-            f"Mais {hidden} valores: use o filtro para chegar a eles." if hidden > 0 else ""
+            tr("Mais {hidden} valores: use o filtro para chegar a eles.").format(hidden=hidden)
+            if hidden > 0
+            else ""
         )
 
 
@@ -74,7 +77,7 @@ def open_amf_editor(parent: Gtk.Widget, body: bytes, on_apply: Callable[[bytes],
     """
     fields = amf_fields(body)
     if not fields:
-        raise ValueError("Este pacote AMF não tem valores editáveis.")
+        raise ValueError(tr("Este pacote AMF não tem valores editáveis."))
     editor = AmfFieldsEditor(fields)
 
     def apply() -> str | None:
@@ -84,4 +87,4 @@ def open_amf_editor(parent: Gtk.Widget, body: bytes, on_apply: Callable[[bytes],
             return str(error)
         return None
 
-    form_dialog(parent, "Editar AMF", editor, "Aplicar", apply, width=1000, height=640)
+    form_dialog(parent, "Editar AMF", editor, tr("Aplicar"), apply, width=1000, height=640)

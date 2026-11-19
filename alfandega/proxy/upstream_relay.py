@@ -21,6 +21,8 @@ from urllib.parse import urlsplit
 
 from alfandega.core import ntlm
 
+from ..i18n import tr
+
 log = logging.getLogger(__name__)
 
 HEAD_LIMIT = 64 * 1024  # linha inicial + cabeçalhos
@@ -37,16 +39,16 @@ _FIELD_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 _CHUNK_LINE = re.compile(rb"([0-9A-Fa-f]+)[ \t]*(?:;[^\r\n]*)?\r\n")
 _NTLM_CHALLENGE = re.compile(r"(?:^|,)\s*NTLM\s+([A-Za-z0-9+/]+=*)\s*(?:,|$)", re.IGNORECASE)
 
-_UPSTREAM = {"http": "O proxy externo", "socks5": "O servidor SOCKS"}
+_UPSTREAM = {"http": tr("O proxy externo"), "socks5": "O servidor SOCKS"}
 _SOCKS_ERRORS = {
-    1: "falha geral",
-    2: "conexão proibida pelas regras do servidor",
-    3: "rede inalcançável",
-    4: "host inalcançável",
-    5: "conexão recusada",
-    6: "tempo esgotado",
-    7: "comando não suportado",
-    8: "tipo de endereço não suportado",
+    1: tr("falha geral"),
+    2: tr("conexão proibida pelas regras do servidor"),
+    3: tr("rede inalcançável"),
+    4: tr("host inalcançável"),
+    5: tr("conexão recusada"),
+    6: tr("tempo esgotado"),
+    7: tr("comando não suportado"),
+    8: tr("tipo de endereço não suportado"),
 }
 
 
@@ -65,14 +67,14 @@ class Route:
 
     def __post_init__(self) -> None:
         if self.kind != "direct" and not (self.host and 0 < self.port < 65536):
-            raise ValueError("Informe o endereço e a porta (1 a 65535) do proxy externo.")
+            raise ValueError(tr("Informe o endereço e a porta (1 a 65535) do proxy externo."))
         if self.kind == "socks5" and self.authentication == "ntlm":
-            raise ValueError("SOCKS5 não tem NTLM: use usuário e senha.")
+            raise ValueError(tr("SOCKS5 não tem NTLM: use usuário e senha."))
         if (
             self.kind == "socks5"
             and max(len(self.username.encode()), len(self.password.encode())) > 255
         ):
-            raise ValueError("No SOCKS5, usuário e senha têm no máximo 255 bytes cada.")
+            raise ValueError(tr("No SOCKS5, usuário e senha têm no máximo 255 bytes cada."))
 
 
 class _Failure(Exception):
@@ -131,12 +133,12 @@ def _parse(raw: bytes, start_line: re.Pattern[str]) -> _Head:
     first, *lines = raw.decode("latin-1").split("\r\n")[:-2]
     match = start_line.fullmatch(first)
     if not match:
-        raise ValueError(f"linha inicial inválida: {first[:100]!r}")
+        raise ValueError(tr("linha inicial inválida: {first!r}").format(first=first[:100]))
     fields: list[tuple[str, str]] = []
     for line in lines:
         name, colon, value = line.partition(":")
         if not colon or not _FIELD_NAME.fullmatch(name):
-            raise ValueError(f"cabeçalho inválido: {line[:100]!r}")
+            raise ValueError(tr("cabeçalho inválido: {line!r}").format(line=line[:100]))
         fields.append((name.lower(), value.strip(" \t")))
     return _Head(raw, match.groups(), tuple(fields))
 
@@ -148,7 +150,9 @@ async def _read_head(reader: asyncio.StreamReader, start_line: re.Pattern[str]) 
     except asyncio.IncompleteReadError:
         return None
     except asyncio.LimitOverrunError as error:
-        raise ValueError(f"cabeçalho maior que {HEAD_LIMIT // 1024} KiB") from error
+        raise ValueError(
+            tr("cabeçalho maior que {valor} KiB").format(valor=HEAD_LIMIT // 1024)
+        ) from error
     return _parse(raw, start_line)
 
 
@@ -159,7 +163,7 @@ def _is_chunked(head: _Head) -> bool:
 def _content_length(head: _Head) -> int:
     value = head.header("content-length")
     if value and not (value.isascii() and value.isdigit()):
-        raise ValueError(f"Content-Length inválido: {value[:40]!r}")
+        raise ValueError(tr("Content-Length inválido: {value!r}").format(value=value[:40]))
     return int(value or 0)
 
 
@@ -167,7 +171,7 @@ async def _exactly(reader: asyncio.StreamReader, count: int) -> AsyncIterator[by
     while count:
         piece = await reader.read(min(count, _CHUNK))
         if not piece:
-            raise EOFError("a conexão fechou no meio do corpo")
+            raise EOFError(tr("a conexão fechou no meio do corpo"))
         count -= len(piece)
         yield piece
 
@@ -182,7 +186,7 @@ async def _body(reader: asyncio.StreamReader, head: _Head) -> AsyncIterator[byte
         line = await reader.readuntil(b"\r\n")
         size = _CHUNK_LINE.fullmatch(line)
         if not size:
-            raise ValueError("corpo chunked inválido")
+            raise ValueError(tr("corpo chunked inválido"))
         yield line
         if not int(size[1], 16):
             break
@@ -196,8 +200,10 @@ async def _body(reader: asyncio.StreamReader, head: _Head) -> AsyncIterator[byte
 async def _buffer(reader: asyncio.StreamReader, head: _Head) -> bytes:
     too_large = _Failure(
         413,
-        f"O corpo passa de {BODY_LIMIT // 2**20} MiB, o limite para repeti-lo "
-        "na autenticação NTLM do proxy externo.",
+        tr(
+            "O corpo passa de {valor} MiB, o limite para repeti-lo na "
+            "autenticação NTLM do proxy externo."
+        ).format(valor=BODY_LIMIT // 2**20),
     )
     if _content_length(head) > BODY_LIMIT:
         raise too_large
@@ -222,14 +228,19 @@ def _who(route: Route, host: str = "", port: int = 0) -> str:
 
 def _broken(who: str, error: BaseException) -> _Failure:
     if isinstance(error, ValueError):
-        return _Failure(502, f"{who} respondeu algo inválido: {error}.")
-    return _Failure(502, f"{who} fechou a conexão antes da hora.")
+        return _Failure(
+            502, tr("{who} respondeu algo inválido: {error}.").format(who=who, error=error)
+        )
+    return _Failure(502, tr("{who} fechou a conexão antes da hora.").format(who=who))
 
 
 def _refused(route: Route) -> _Failure:
     if route.authentication == "none":
-        return _Failure(407, f"{_who(route)} pede usuário e senha, mas a rota não tem nenhum.")
-    return _Failure(407, f"{_who(route)} recusou o usuário e a senha.")
+        return _Failure(
+            407,
+            tr("{who} pede usuário e senha, mas a rota não tem nenhum.").format(who=_who(route)),
+        )
+    return _Failure(407, tr("{who} recusou o usuário e a senha.").format(who=_who(route)))
 
 
 def _basic(route: Route) -> str | None:
@@ -250,8 +261,10 @@ def _target(head: _Head) -> tuple[str, int]:
     if not (url and url.hostname and port) or (method != "CONNECT" and url.scheme != "http"):
         raise _Failure(
             400,
-            f"Destino inválido: {target[:200]}. O relé aceita CONNECT host:porta e "
-            "requisições http:// em forma absoluta.",
+            tr(
+                "Destino inválido: {target}. O relé aceita CONNECT host:porta e "
+                "requisições http:// em forma absoluta."
+            ).format(target=target[:200]),
         )
     return url.hostname, port
 
@@ -261,7 +274,9 @@ async def _connect(host: str, port: int) -> _Stream:
         reader, writer = await asyncio.open_connection(host, port, limit=HEAD_LIMIT)
     except OSError as error:
         reason = error.strerror or str(error)
-        message = f"Não foi possível conectar a {_authority(host, port)}: {reason}."
+        message = tr("Não foi possível conectar a {authority}: {reason}.").format(
+            authority=_authority(host, port), reason=reason
+        )
         raise _Failure(502, message) from error
     return _Stream(reader, writer)
 
@@ -277,7 +292,7 @@ async def _read_response(stream: _Stream, who: str) -> _Head:
     except _BROKEN as error:
         raise _broken(who, error) from error
     if response is None:
-        raise _Failure(502, f"{who} fechou a conexão sem responder.")
+        raise _Failure(502, tr("{who} fechou a conexão sem responder.").format(who=who))
     return response
 
 
@@ -286,7 +301,12 @@ async def _discard_body(stream: _Stream, response: _Head, request: _Head, who: s
     if request.start[0] == "HEAD":
         return
     if not _is_chunked(response) and not response.header("content-length"):
-        raise _Failure(502, f"{who} não mantém a conexão aberta após o 407; o NTLM depende dela.")
+        raise _Failure(
+            502,
+            tr("{who} não mantém a conexão aberta após o 407; o NTLM depende dela.").format(
+                who=who
+            ),
+        )
     async for _ in _body(stream.reader, response):
         pass
 
@@ -307,7 +327,12 @@ async def _ntlm_start(stream: _Stream, route: Route, request: _Head, body: bytes
     token = _NTLM_CHALLENGE.search(response.header("proxy-authenticate"))
     if not token:
         offered = response.header("proxy-authenticate") or "nada"
-        raise _Failure(407, f"{who} não oferece autenticação NTLM (oferece: {offered[:100]}).")
+        raise _Failure(
+            407,
+            tr("{who} não oferece autenticação NTLM (oferece: {offered}).").format(
+                who=who, offered=offered[:100]
+            ),
+        )
     await _discard_body(stream, response, request, who)
     challenge = ntlm.parse_challenge(base64.b64decode(token[1]))
     message = ntlm.authenticate_message(challenge, route.username, route.password, route.domain)
@@ -330,13 +355,21 @@ async def _http_connect(stream: _Stream, route: Route, host: str, port: int) -> 
     if response.status == 407:
         raise _refused(route)
     if not 200 <= response.status < 300:
-        raise _Failure(502, f"{who} recusou o túnel para {authority}: {response.first_line}.")
+        raise _Failure(
+            502,
+            tr("{who} recusou o túnel para {authority}: {first_line}.").format(
+                who=who, authority=authority, first_line=response.first_line
+            ),
+        )
 
 
 def _counted(text: str) -> bytes:
     data = text.encode()
     if len(data) > 255:
-        raise _Failure(502, f"O SOCKS5 não aceita nomes com mais de 255 bytes: {text[:60]}…")
+        raise _Failure(
+            502,
+            tr("O SOCKS5 não aceita nomes com mais de 255 bytes: {text}…").format(text=text[:60]),
+        )
     return bytes([len(data)]) + data
 
 
@@ -347,25 +380,41 @@ async def _socks5(stream: _Stream, route: Route, host: str, port: int) -> None:
     writer.write(b"\x05\x02\x00\x02" if with_password else b"\x05\x01\x00")
     version, method = await reader.readexactly(2)
     if version != 5:
-        raise ValueError("não é um servidor SOCKS5")
+        raise ValueError(tr("não é um servidor SOCKS5"))
     if method == 2 and with_password:
         writer.write(b"\x01" + _counted(route.username) + _counted(route.password))
         if (await reader.readexactly(2))[1] != 0:
-            raise _Failure(502, f"{who} recusou o usuário e a senha.")
+            raise _Failure(502, tr("{who} recusou o usuário e a senha.").format(who=who))
     elif method != 0:
-        problem = "não aceitou o usuário e a senha" if with_password else "pede usuário e senha"
-        raise _Failure(502, f"{who} {problem}, e a rota não tem outra forma de entrar.")
+        problem = (
+            tr("não aceitou o usuário e a senha") if with_password else tr("pede usuário e senha")
+        )
+        raise _Failure(
+            502,
+            tr("{who} {problem}, e a rota não tem outra forma de entrar.").format(
+                who=who, problem=problem
+            ),
+        )
     writer.write(b"\x05\x01\x00\x03" + _counted(host) + port.to_bytes(2, "big"))
     _, reply, _, address_type = await reader.readexactly(4)
     if reply:
         reason = _SOCKS_ERRORS.get(reply, f"erro {reply}")
-        raise _Failure(502, f"{who} não conectou a {_authority(host, port)}: {reason}.")
+        raise _Failure(
+            502,
+            tr("{who} não conectou a {authority}: {reason}.").format(
+                who=who, authority=_authority(host, port), reason=reason
+            ),
+        )
     if address_type == 3:
         address_length = (await reader.readexactly(1))[0]
     elif address_type in (1, 4):
         address_length = 4 if address_type == 1 else 16
     else:
-        raise ValueError(f"tipo de endereço SOCKS desconhecido ({address_type})")
+        raise ValueError(
+            tr("tipo de endereço SOCKS desconhecido ({address_type})").format(
+                address_type=address_type
+            )
+        )
     await reader.readexactly(address_length + 2)
 
 
@@ -519,7 +568,10 @@ class Relay:
         try:
             return await asyncio.wait_for(operation, self._timeout)
         except TimeoutError as error:
-            raise _Failure(504, f"{who} não respondeu em {self._timeout:g} s.") from error
+            raise _Failure(
+                504,
+                tr("{who} não respondeu em {timeout:g} s.").format(who=who, timeout=self._timeout),
+            ) from error
         except _BROKEN as error:
             raise _broken(who, error) from error
 
@@ -553,7 +605,7 @@ class Relay:
                 repeats = repeats and head.start[0] != "CONNECT"
                 return head, await _buffer(client.reader, head) if repeats else b""
         except (ValueError, asyncio.LimitOverrunError) as error:
-            raise _Failure(400, f"Requisição inválida: {error}.") from error
+            raise _Failure(400, tr("Requisição inválida: {error}.").format(error=error)) from error
         except (OSError, EOFError):  # inclui o prazo esgotado: o cliente sumiu
             return None
 

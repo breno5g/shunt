@@ -18,6 +18,7 @@ from mitmproxy.proxy import mode_specs, server_hooks
 
 from ..core.location import wildcard_matches
 from ..core.settings import ExternalProxies, ExternalProxy, PortForward
+from ..i18n import tr
 from .upstream_relay import Route
 
 log = logging.getLogger(__name__)
@@ -64,12 +65,16 @@ def validate(external: ExternalProxies) -> None:
     """Levanta ValueError se a configuração não puder ser usada."""
     for name, proxy in (("HTTP", external.http), ("HTTPS", external.https)):
         if proxy.configured and not 0 < proxy.port < 65536:
-            raise ValueError(f"Proxy externo {name} com porta inválida: {proxy.port}")
+            raise ValueError(
+                tr("Proxy externo {name} com porta inválida: {port}").format(
+                    name=name, port=proxy.port
+                )
+            )
     socks = external.socks
     if socks.configured and socks.authentication == "ntlm":
-        raise ValueError("O proxy SOCKS aceita só autenticação Basic (usuário e senha).")
+        raise ValueError(tr("O proxy SOCKS aceita só autenticação Basic (usuário e senha)."))
     if socks.configured and not 0 < socks.port < 65536:
-        raise ValueError(f"Proxy SOCKS com porta inválida: {socks.port}")
+        raise ValueError(tr("Proxy SOCKS com porta inválida: {port}").format(port=socks.port))
 
 
 def is_bypassed(bypass: tuple[str, ...], host: str, port: int) -> bool:

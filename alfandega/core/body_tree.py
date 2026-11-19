@@ -16,6 +16,8 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from xml.parsers import expat
 
+from ..i18n import tr
+
 MAX_NODES = 20_000
 MAX_XML_CHARS = 10_000_000
 
@@ -40,7 +42,7 @@ class _Open:
 
     def close(self) -> TreeNode:
         total = len(self.children) + self.left
-        rest = (TreeNode(f"… mais {self.left}", ""),) if self.left else ()
+        rest = (TreeNode(tr("… mais {count}").format(count=self.left), ""),) if self.left else ()
         summary = f"{self.brackets[0]}{total}{self.brackets[1]}"
         return TreeNode(self.name, summary, (*self.children, *rest))
 
@@ -54,7 +56,7 @@ class _Number(str):
 
 
 def _reject_constant(name: str) -> None:
-    raise ValueError(f"{name} não existe em JSON")
+    raise ValueError(tr("{name} não existe em JSON").format(name=name))
 
 
 def _scalar(data: object) -> str:
@@ -101,9 +103,9 @@ def json_tree(text: str) -> TreeNode:
         )
     except RecursionError:
         # O json da biblioteca padrão desiste por volta de dezenas de milhares de níveis.
-        raise ValueError("JSON aninhado demais para exibir em árvore") from None
+        raise ValueError(tr("JSON aninhado demais para exibir em árvore")) from None
     except ValueError as error:
-        raise ValueError(f"O corpo não é JSON válido: {error}") from error
+        raise ValueError(tr("O corpo não é JSON válido: {error}").format(error=error)) from error
     return _json_node("JSON", data)
 
 
@@ -171,7 +173,7 @@ def _element(element: _Open) -> TreeNode:
 
 
 def _reject_entity(*_declaration: object) -> None:
-    raise ValueError("XML com declaração de entidade (DTD) não é exibido em árvore")
+    raise ValueError(tr("XML com declaração de entidade (DTD) não é exibido em árvore"))
 
 
 def xml_tree(text: str) -> TreeNode:
@@ -182,7 +184,9 @@ def xml_tree(text: str) -> TreeNode:
     no documento ("soap:Envelope"); comentários e instruções de processamento ficam de fora.
     """
     if len(text) > MAX_XML_CHARS:
-        raise ValueError(f"XML grande demais para exibir em árvore ({len(text)} caracteres)")
+        raise ValueError(
+            tr("XML grande demais para exibir em árvore ({len} caracteres)").format(len=len(text))
+        )
     builder = _XmlBuilder()
     parser = expat.ParserCreate()
     parser.buffer_text = True
@@ -194,7 +198,9 @@ def xml_tree(text: str) -> TreeNode:
     try:
         parser.Parse(text.removeprefix("\ufeff"), True)
     except (expat.ExpatError, UnicodeError) as error:
-        raise ValueError(f"O corpo não é XML bem formado: {error}") from error
+        raise ValueError(
+            tr("O corpo não é XML bem formado: {error}").format(error=error)
+        ) from error
     return builder.root()
 
 

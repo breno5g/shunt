@@ -18,9 +18,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from ..core.location import Location, location_of_url  # noqa: E402
+from ..i18n import tr  # noqa: E402
 
 Reader = Callable[[], Any]
-ANY_CHOICE = "(qualquer)"
+ANY_CHOICE = tr("(qualquer)")
 
 
 def text_view(editable: bool = True) -> Gtk.TextView:
@@ -92,12 +93,13 @@ def _group(label: str, tip: str = "") -> Adw.PreferencesGroup:
     """Grupo com título e, se houver, o exemplo como descrição (os dois são marcação Pango)."""
     return Adw.PreferencesGroup(
         title=GLib.markup_escape_text(label),
-        description=GLib.markup_escape_text(f"ex.: {tip}") if tip else "",
+        description=GLib.markup_escape_text(tr("ex.: {tip}").format(tip=tip)) if tip else "",
     )
 
 
 def _choice(value: str, choices: tuple[str, ...]) -> tuple[Gtk.DropDown, Reader]:
-    dropdown = Gtk.DropDown.new_from_strings([choice or ANY_CHOICE for choice in choices])
+    # A escolha fica salva no original; só o que aparece é traduzido.
+    dropdown = Gtk.DropDown.new_from_strings([tr(choice) or ANY_CHOICE for choice in choices])
     dropdown.set_selected(choices.index(value) if value in choices else 0)
     return dropdown, lambda: choices[dropdown.get_selected()]
 
@@ -158,14 +160,14 @@ class ItemList(Adw.PreferencesGroup):
     def __init__(self, items: tuple[Any, ...], item_type: type, title: str, tip: str = "") -> None:
         super().__init__(
             title=GLib.markup_escape_text(title),
-            description=GLib.markup_escape_text(f"ex.: {tip}") if tip else "",
+            description=GLib.markup_escape_text(tr("ex.: {tip}").format(tip=tip)) if tip else "",
         )
         self.items = list(items)
         self._item_type = item_type
         self._title = title
         self._rows: list[Adw.ActionRow] = []
         add = Gtk.Button(
-            child=Adw.ButtonContent(icon_name="list-add-symbolic", label="Adicionar"),
+            child=Adw.ButtonContent(icon_name="list-add-symbolic", label=tr("Adicionar")),
             css_classes=["flat"],
         )
         add.connect("clicked", lambda _b: self._edit(None))
@@ -184,15 +186,15 @@ class ItemList(Adw.PreferencesGroup):
             row = Adw.ActionRow(title=str(item), use_markup=False, title_lines=1)
             if hasattr(item, "enabled"):
                 toggle = Gtk.Switch(
-                    active=item.enabled, valign=Gtk.Align.CENTER, tooltip_text="Ativo"
+                    active=item.enabled, valign=Gtk.Align.CENTER, tooltip_text=tr("Ativo")
                 )
                 toggle.connect("notify::active", self._on_toggled, index)
                 row.add_prefix(toggle)
             for icon, tooltip, handler in (
-                ("document-edit-symbolic", "Editar", lambda _b, i=index: self._edit(i)),
-                ("go-up-symbolic", "Subir", lambda _b, i=index: self._move(i, -1)),
-                ("go-down-symbolic", "Descer", lambda _b, i=index: self._move(i, 1)),
-                ("user-trash-symbolic", "Remover", lambda _b, i=index: self._remove(i)),
+                ("document-edit-symbolic", tr("Editar"), lambda _b, i=index: self._edit(i)),
+                ("go-up-symbolic", tr("Subir"), lambda _b, i=index: self._move(i, -1)),
+                ("go-down-symbolic", tr("Descer"), lambda _b, i=index: self._move(i, 1)),
+                ("user-trash-symbolic", tr("Remover"), lambda _b, i=index: self._remove(i)),
             ):
                 button = Gtk.Button(
                     icon_name=icon,
@@ -249,7 +251,7 @@ def _field_widget(spec: Field[Any], hint: Any, instance: Any) -> tuple[Gtk.Widge
         spin.set_value(value)
         return spin, lambda: int(spin.get_value())
     if hint is str and choices:
-        names = Gtk.StringList.new([choice or ANY_CHOICE for choice in choices])
+        names = Gtk.StringList.new([tr(choice) or ANY_CHOICE for choice in choices])
         combo = Adw.ComboRow(title=label, model=names)
         combo.set_selected(choices.index(value) if value in choices else 0)
         return combo, lambda: choices[combo.get_selected()]
@@ -258,7 +260,9 @@ def _field_widget(spec: Field[Any], hint: Any, instance: Any) -> tuple[Gtk.Widge
         entry = kind(title=label, text=value, use_markup=False)
         if tip:
             # O exemplo fica à vista enquanto o campo está vazio, como um placeholder.
-            example = Gtk.Label(label=f"ex.: {tip}", css_classes=["dim-label", "caption"])
+            example = Gtk.Label(
+                label=tr("ex.: {tip}").format(tip=tip), css_classes=["alf-secondary", "caption"]
+            )
             entry.add_suffix(example)
             entry.connect("changed", lambda row: example.set_visible(not row.get_text()))
             example.set_visible(not value)
@@ -275,7 +279,9 @@ def _field_widget(spec: Field[Any], hint: Any, instance: Any) -> tuple[Gtk.Widge
     elif is_dataclass(hint):
         widget, read = dataclass_form(value, margin=0)
     else:
-        raise TypeError(f"Campo {spec.name} tem um tipo sem widget: {hint}")
+        raise TypeError(
+            tr("Campo {name} tem um tipo sem widget: {hint}").format(name=spec.name, hint=hint)
+        )
     group.add(widget)
     return group, read
 

@@ -13,6 +13,7 @@ from gi.repository import Adw, Gtk  # noqa: E402
 
 from ..core import profiles  # noqa: E402
 from ..core.settings import Settings  # noqa: E402
+from ..i18n import tr  # noqa: E402
 
 
 def open_profiles(
@@ -22,15 +23,15 @@ def open_profiles(
     apply: Callable[[Settings], str | None],
 ) -> None:
     """`current` lê as configurações em uso; `apply` aplica um perfil e devolve o erro ou None."""
-    dialog = Adw.Dialog(title="Perfis", content_width=520, content_height=520)
+    dialog = Adw.Dialog(title=tr("Perfis"), content_width=520, content_height=520)
     toasts = Adw.ToastOverlay()
-    name_row = Adw.EntryRow(title="Nome do perfil")
-    saved = Adw.PreferencesGroup(title="Perfis salvos")
+    name_row = Adw.EntryRow(title=tr("Nome do perfil"))
+    saved = Adw.PreferencesGroup(title=tr("Perfis salvos"))
     rows: list[Adw.ActionRow] = []
     empty = Adw.StatusPage(
         icon_name="document-save-symbolic",
-        title="Nenhum perfil salvo",
-        description="Dê um nome às configurações atuais para voltar a elas depois.",
+        title=tr("Nenhum perfil salvo"),
+        description=tr("Dê um nome às configurações atuais para voltar a elas depois."),
         css_classes=["compact"],
         vexpand=True,
     )
@@ -45,17 +46,19 @@ def open_profiles(
         render()
 
     def load(name: str) -> str | None:
-        return apply(profiles.load(directory, name)) or f"Perfil {name!r} aplicado."
+        return apply(profiles.load(directory, name)) or tr("Perfil {name!r} aplicado.").format(
+            name=name
+        )
 
     def delete(name: str) -> str | None:
         profiles.delete(directory, name)
-        return f"Perfil {name!r} excluído."
+        return tr("Perfil {name!r} excluído.").format(name=name)
 
     def save() -> str | None:
         name = name_row.get_text()
         profiles.save(directory, name, current())
         name_row.set_text("")
-        return f"Configurações atuais salvas em {name.strip()!r}."
+        return tr("Configurações atuais salvas em {strip!r}.").format(strip=name.strip())
 
     def render() -> None:
         for row in rows:
@@ -63,11 +66,11 @@ def open_profiles(
         rows.clear()
         for name in profiles.names(directory):
             row = Adw.ActionRow(title=name, use_markup=False)
-            use = Gtk.Button(label="Aplicar", valign=Gtk.Align.CENTER)
+            use = Gtk.Button(label=tr("Aplicar"), valign=Gtk.Align.CENTER)
             use.connect("clicked", lambda _b, n=name: attempt(lambda: load(n)))
             remove = Gtk.Button(
                 icon_name="user-trash-symbolic",
-                tooltip_text="Excluir",
+                tooltip_text=tr("Excluir"),
                 valign=Gtk.Align.CENTER,
                 css_classes=["flat"],
             )
@@ -80,12 +83,12 @@ def open_profiles(
         empty.set_visible(not rows)
 
     save_button = Gtk.Button(
-        label="Salvar", valign=Gtk.Align.CENTER, css_classes=["suggested-action"]
+        label=tr("Salvar"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"]
     )
     save_button.connect("clicked", lambda _b: attempt(save))
     name_row.connect("entry-activated", lambda _row: attempt(save))
     name_row.add_suffix(save_button)
-    current_group = Adw.PreferencesGroup(title="Salvar as configurações atuais")
+    current_group = Adw.PreferencesGroup(title=tr("Salvar as configurações atuais"))
     current_group.add(name_row)
     content = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,

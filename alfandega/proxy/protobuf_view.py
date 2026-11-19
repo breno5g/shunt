@@ -16,6 +16,8 @@ from google.protobuf.internal.encoder import _VarintBytes  # type: ignore[attr-d
 from google.protobuf.message import DecodeError
 from google.protobuf.message import Message as ProtobufMessage
 
+from ..i18n import tr
+
 VIEW_NAME = "protobuf (com descritor)"
 MAX_DESCRIPTOR_BYTES = 20_000_000
 
@@ -33,7 +35,7 @@ def _pool(descriptor_files: tuple[tuple[str, float], ...]) -> descriptor_pool.De
     for name, _modified in descriptor_files:
         path = Path(name)
         if path.stat().st_size > MAX_DESCRIPTOR_BYTES:
-            raise ValueError(f"Descritor grande demais: {path.name}")
+            raise ValueError(tr("Descritor grande demais: {name}").format(name=path.name))
         descriptor_set = descriptor_pb2.FileDescriptorSet.FromString(path.read_bytes())
         for file in descriptor_set.file:
             try:
@@ -53,10 +55,14 @@ def _message_class(descriptors: tuple[str, ...], message_type: str) -> type[Prot
         return message_factory.GetMessageClass(pool.FindMessageTypeByName(message_type))
     except KeyError:
         raise ValueError(
-            f"O tipo {message_type!r} não está em nenhum descritor configurado."
+            tr("O tipo {message_type!r} não está em nenhum descritor configurado.").format(
+                message_type=message_type
+            )
         ) from None
     except (OSError, DecodeError) as error:
-        raise ValueError(f"Não consegui ler os descritores Protobuf: {error}") from error
+        raise ValueError(
+            tr("Não consegui ler os descritores Protobuf: {error}").format(error=error)
+        ) from error
 
 
 def _split_delimited(body: bytes) -> list[bytes]:
@@ -74,8 +80,10 @@ MESSAGE_SEPARATOR = "\n---\n"
 def _require_type(message_type: str) -> None:
     if not message_type:
         raise ValueError(
-            "Informe o tipo da mensagem: no Content-Type (messageType=pacote.Tipo) ou em "
-            "Configurações › Protobuf."
+            tr(
+                "Informe o tipo da mensagem: no Content-Type (messageType=pacote.Tipo) ou em "
+                "Configurações › Protobuf."
+            )
         )
 
 
@@ -87,7 +95,11 @@ def render(body: bytes, descriptors: tuple[str, ...], message_type: str, delimit
         parts = _split_delimited(body) if delimited else [body]
         decoded = [message_class.FromString(part) for part in parts]
     except (DecodeError, IndexError) as error:
-        raise ValueError(f"O corpo não é um {message_type} válido: {error}") from error
+        raise ValueError(
+            tr("O corpo não é um {message_type} válido: {error}").format(
+                message_type=message_type, error=error
+            )
+        ) from error
     return MESSAGE_SEPARATOR.join(
         text_format.MessageToString(message, as_utf8=True) for message in decoded
     )
@@ -105,7 +117,9 @@ def encode(text: str, descriptors: tuple[str, ...], message_type: str, delimited
             text_format.Parse(part, message)
         except text_format.ParseError as error:
             where = f" (mensagem {number})" if delimited else ""
-            raise ValueError(f"Texto Protobuf inválido{where}: {error}") from error
+            raise ValueError(
+                tr("Texto Protobuf inválido{where}: {error}").format(where=where, error=error)
+            ) from error
         serialized = message.SerializeToString()
         encoded.append(_VarintBytes(len(serialized)) + serialized if delimited else serialized)
     return b"".join(encoded)

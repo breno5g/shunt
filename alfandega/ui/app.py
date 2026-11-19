@@ -13,23 +13,15 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from ..core import paths  # noqa: E402
+from ..i18n import tr  # noqa: E402
 from ..observability import configure_logging, install_exception_hooks  # noqa: E402
-from .window import APP_ICON, Window, use_app_icons  # noqa: E402
+from .window import APP_ICON, SHORTCUTS, Window, use_app_icons  # noqa: E402
 
 log = logging.getLogger(__name__)
 
 APPLICATION_ID = APP_ICON  # o ícone tem o nome do aplicativo, como o GNOME espera
 LOG_FILE = paths.log_file()
 STYLE_FILE = Path(__file__).with_name("style.css")
-ACCELERATORS = {
-    "win.compose": "<Ctrl>n",
-    "win.open": "<Ctrl>o",
-    "win.save": "<Ctrl>s",
-    "win.settings": "<Ctrl>comma",
-    "win.remove-selected": "Delete",
-    "win.new-session": "<Ctrl>t",
-    "win.find": "<Ctrl>f",
-}
 
 
 def _load_styles() -> None:
@@ -45,8 +37,10 @@ def _load_styles() -> None:
 def _startup_failure_window(app: Adw.Application, reason: str) -> None:
     page = Adw.StatusPage(
         icon_name="dialog-error-symbolic",
-        title="O Alfândega não iniciou",
-        description=f"{reason}\n\nFeche o outro programa ou abra com --port OUTRA_PORTA.",
+        title=tr("O Alfândega não iniciou"),
+        description=tr("{reason}\n\nFeche o outro programa ou abra com --port OUTRA_PORTA.").format(
+            reason=reason
+        ),
     )
     layout = Adw.ToolbarView(content=page)
     layout.add_top_bar(Adw.HeaderBar())
@@ -60,7 +54,7 @@ def run_window(
     install_exception_hooks()
 
     app = Adw.Application(application_id=APPLICATION_ID)
-    for action, keys in ACCELERATORS.items():
+    for action, (keys, _title) in SHORTCUTS.items():
         app.set_accels_for_action(action, [keys])
 
     def activate(app: Adw.Application) -> None:

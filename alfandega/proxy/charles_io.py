@@ -30,31 +30,33 @@ from mitmproxy.net import encoding
 from mitmproxy.net.http import url as url_parser
 from mitmproxy.net.http.http1 import assemble
 
+from ..i18n import tr
+
 MAX_SAZ_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_SAZ_TOTAL_BYTES = 1024 * 1024 * 1024
 CONVERT_TIMEOUT_S = 60
 
 CSV_COLUMNS: tuple[str, ...] = (
     "URL",
-    "Status",
-    "Método",
-    "Protocolo",
-    "Tipo de conteúdo",
-    "Cliente",
-    "Servidor",
-    "Início",
-    "Duração (ms)",
-    "Latência (ms)",
-    "Cabeçalhos req. (bytes)",
-    "Corpo req. (bytes)",
-    "Cabeçalhos resp. (bytes)",
-    "Corpo resp. (bytes)",
+    tr("Status"),
+    tr("Método"),
+    tr("Protocolo"),
+    tr("Tipo de conteúdo"),
+    tr("Cliente"),
+    tr("Servidor"),
+    tr("Início"),
+    tr("Duração (ms)"),
+    tr("Latência (ms)"),
+    tr("Cabeçalhos req. (bytes)"),
+    tr("Corpo req. (bytes)"),
+    tr("Cabeçalhos resp. (bytes)"),
+    tr("Corpo resp. (bytes)"),
 )
 
 Header = tuple[bytes, bytes]
 Address = tuple[str, int]
 
-_CHLS_HELP = (
+_CHLS_HELP = tr(
     "o formato .chls só abre com o Charles instalado (comando 'charles' no PATH ou variável "
     "CHARLES_BIN). No Charles, use File → Export Session e salve como HAR ou JSON (.chlsj)."
 )
@@ -134,7 +136,7 @@ def _text_body(text: str, charset: str | None) -> bytes:
 def _header(line: bytes) -> Header:
     colon = line.find(b":", 1)  # a partir de 1: pseudo-cabeçalhos começam com ":"
     if colon < 0:
-        raise ValueError(f"cabeçalho inválido: {line!r}")
+        raise ValueError(tr("cabeçalho inválido: {line!r}").format(line=line))
     return line[:colon].strip(), line[colon + 1 :].strip()
 
 
@@ -222,7 +224,7 @@ def _flow(entry: _Entry) -> http.HTTPFlow:
 
 
 def _forbid_entity(*_: object) -> None:
-    raise ValueError("o XML declara entidades, o que não é aceito")
+    raise ValueError(tr("o XML declara entidades, o que não é aceito"))
 
 
 def _parse_xml(data: bytes) -> ET.Element:
@@ -283,7 +285,7 @@ def _json_entry(item: dict[str, Any]) -> _Entry:
 def _load_json(path: Path) -> list[_Entry]:
     data = json.loads(path.read_bytes())
     if not isinstance(data, list):
-        raise ValueError("esperava uma lista de transações")
+        raise ValueError(tr("esperava uma lista de transações"))
     return [_json_entry(item) for item in data]
 
 
@@ -344,7 +346,7 @@ def _keep_carriage_returns(data: bytes) -> bytes:
 def _load_xml(path: Path) -> list[_Entry]:
     root = _parse_xml(_keep_carriage_returns(path.read_bytes()))
     if root.tag != "charles-session":
-        raise ValueError("não é uma sessão XML do Charles")
+        raise ValueError(tr("não é uma sessão XML do Charles"))
     return [_xml_entry(item) for item in root.iterfind("transaction")]
 
 
@@ -369,7 +371,7 @@ def _trace_blocks(data: bytes) -> Iterator[dict[str, bytes]]:
             continue
         key, colon, value = line.partition(b":")
         if not colon:
-            raise ValueError(f"linha inválida: {line[:60]!r}")
+            raise ValueError(tr("linha inválida: {line!r}").format(line=line[:60]))
         if value.startswith(b"<<"):
             closing = b"\n" + value[2:] + b"\n"
             stop = data.index(closing, pos - 1)  # ValueError se o arquivo estiver cortado
@@ -416,7 +418,7 @@ def _trace_entry(block: dict[str, bytes]) -> _Entry:
 def _load_trace(path: Path) -> list[_Entry]:
     blocks = list(_trace_blocks(path.read_bytes()))
     if not blocks or "HTTP-Trace-Version" not in blocks[0]:
-        raise ValueError("falta o cabeçalho HTTP-Trace-Version")
+        raise ValueError(tr("falta o cabeçalho HTTP-Trace-Version"))
     return [_trace_entry(block) for block in blocks[1:]]
 
 
@@ -433,7 +435,7 @@ def _saz_members(archive: zipfile.ZipFile) -> dict[int, dict[str, bytes]]:
             continue
         total += info.file_size
         if info.file_size > MAX_SAZ_MEMBER_BYTES or total > MAX_SAZ_TOTAL_BYTES:
-            raise ValueError(f"{info.filename} é grande demais")
+            raise ValueError(tr("{filename} é grande demais").format(filename=info.filename))
         # O zipfile nunca entrega mais que o file_size declarado, então o limite vale.
         sessions.setdefault(int(match[1]), {})[match[2].lower()] = archive.read(info)
     return sessions
@@ -450,7 +452,7 @@ def _dechunk(body: bytes) -> bytes:
         if size == 0:
             return bytes(out)
         if size < 0 or body[pos + size : pos + size + 2] != b"\r\n":
-            raise ValueError("chunk inválido")
+            raise ValueError(tr("chunk inválido"))
         out += body[pos : pos + size]
         pos += size + 2
 
@@ -519,7 +521,7 @@ def _load_saz(path: Path) -> list[_Entry]:
     with zipfile.ZipFile(path) as archive:
         sessions = _saz_members(archive)
     if not sessions:
-        raise ValueError("o arquivo não tem sessões em raw/")
+        raise ValueError(tr("o arquivo não tem sessões em raw/"))
     entries = [_saz_entry(parts) for _, parts in sorted(sessions.items())]
     return [entry for entry in entries if entry is not None]
 
@@ -547,7 +549,9 @@ def _load_chls(path: Path) -> list[_Entry]:
             )
             return _load_json(converted)
         except (OSError, subprocess.SubprocessError) as error:
-            raise ValueError(f"o Charles não converteu o arquivo; {_CHLS_HELP}") from error
+            raise ValueError(
+                tr("o Charles não converteu o arquivo; {CHLS_HELP}").format(CHLS_HELP=_CHLS_HELP)
+            ) from error
 
 
 # --- API ------------------------------------------------------------------------------
@@ -567,11 +571,15 @@ def load(path: Path) -> list[http.HTTPFlow]:
     """Lê uma sessão pelo sufixo do arquivo. Levanta ValueError se não conseguir."""
     loader = _LOADERS.get(path.suffix.lower())
     if loader is None:
-        raise ValueError(f"Formato de sessão não suportado: {path.suffix or path.name}")
+        raise ValueError(
+            tr("Formato de sessão não suportado: {valor}").format(valor=path.suffix or path.name)
+        )
     try:
         return [_flow(entry) for entry in loader(path)]
     except Exception as error:  # arquivo não confiável: nenhuma falha de leitura vaza crua
-        raise ValueError(f"Não foi possível ler {path.name}: {error}") from error
+        raise ValueError(
+            tr("Não foi possível ler {name}: {error}").format(name=path.name, error=error)
+        ) from error
 
 
 def _address(address: Address | None) -> str:

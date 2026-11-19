@@ -20,15 +20,20 @@ window > * {
 
   /* Tons de situação: -bg é a área tingida, -fg o texto legível sobre ela.
      neutro = correu bem (1xx, 2xx, 3xx); atenção = o app espera por você (pausado);
-     aviso = o cliente errou (4xx); erro = o servidor ou a conexão falhou (5xx, erro). */
+     aviso = o cliente errou (4xx); erro = o servidor ou a conexão falhou (5xx, erro).
+     Fundo a 16%: com mais, o texto da pílula fica abaixo de 4,5:1 no tema claro. */
   --alf-tone-neutral-bg: color-mix(in srgb, currentColor 10%, transparent);
   --alf-tone-neutral-fg: currentColor;
-  --alf-tone-attention-bg: color-mix(in srgb, var(--accent-bg-color) 24%, transparent);
+  --alf-tone-attention-bg: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
   --alf-tone-attention-fg: var(--accent-color);
-  --alf-tone-warning-bg: color-mix(in srgb, var(--warning-bg-color) 26%, transparent);
+  --alf-tone-warning-bg: color-mix(in srgb, var(--warning-bg-color) 16%, transparent);
   --alf-tone-warning-fg: var(--warning-color);
-  --alf-tone-error-bg: color-mix(in srgb, var(--error-bg-color) 22%, transparent);
+  --alf-tone-error-bg: color-mix(in srgb, var(--error-bg-color) 16%, transparent);
   --alf-tone-error-fg: var(--error-color);
+
+  /* Texto secundário (tipo, contagens, rótulos de ficha). Mais forte que o .dim-label do
+     libadwaita (55%): a 75% ele passa de 4,5:1 até sobre a seleção e as marcações. */
+  --alf-secondary-opacity: 75%;
 
   /* Marcação manual de linhas: a paleta do GNOME, como fundo translúcido. */
   --alf-mark-vermelho: var(--red-3);
@@ -38,7 +43,7 @@ window > * {
   --alf-mark-azul: var(--blue-3);
   --alf-mark-roxo: var(--purple-3);
   --alf-mark-cinza: var(--light-5);
-  --alf-mark-opacity: 32%;
+  --alf-mark-opacity: 24%; /* com mais, o texto secundário cai abaixo de 4,5:1 */
 
   /* Gráfico de tempo: barras neutras; cor só na requisição atual e nas que falharam. */
   --alf-chart-bar: color-mix(in srgb, currentColor 35%, transparent);
@@ -48,6 +53,16 @@ window > * {
   /* Medidas próprias. */
   --alf-radius-tag: 6px;
   --alf-stripe-width: 3px;
+}
+
+@media (prefers-contrast: more) {
+  window > * {
+    --alf-secondary-opacity: 90%;
+  }
+}
+
+.alf-secondary {
+  opacity: var(--alf-secondary-opacity);
 }
 
 /* Pílula de status. Só informa; não é clicável. O tom vem de flows.tone_of. */
@@ -93,11 +108,13 @@ columnview.alf-flows > listview > row > cell > * {
    ou da pasta que tem uma requisição assim embaixo. */
 columnview.alf-flows > listview > row > cell:first-child > .alf-row-attention,
 listview.alf-origins > row > .alf-row-attention {
-  box-shadow: inset var(--alf-stripe-width) 0 var(--accent-bg-color);
+  box-shadow: inset var(--alf-stripe-width) 0 var(--accent-color);
 }
 columnview.alf-flows > listview > row > cell:first-child > .alf-row-error,
 listview.alf-origins > row > .alf-row-error {
-  box-shadow: inset var(--alf-stripe-width) 0 var(--error-bg-color);
+  /* As cores de texto (não as de fundo): a faixa precisa de 3:1 contra o fundo, e o
+     vermelho de fundo do tema escuro fica abaixo disso. */
+  box-shadow: inset var(--alf-stripe-width) 0 var(--error-color);
 }
 
 /* Barra de origens: linhas de navegação do libadwaita. O padding inicial passa da linha
@@ -160,9 +177,10 @@ stackswitcher.alf-tabs > button.text-button:checked {
    desligado e na cor da marca quando ligado, para o estado ser lido de relance. */
 button.alf-tool:checked,
 menubutton.alf-on > button {
-  background-color: color-mix(in srgb, var(--accent-bg-color) 24%, transparent);
+  /* Fundo a 12%: com mais, o texto na cor da marca fica abaixo de 4,5:1 no tema claro. */
+  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
   color: var(--accent-color);
 }
 button.alf-tool:checked:hover {
-  background-color: color-mix(in srgb, var(--accent-bg-color) 32%, transparent);
+  background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
 }

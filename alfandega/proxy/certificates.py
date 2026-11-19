@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from mitmproxy import certs, tls
 
 from ..core.location import wildcard_matches
+from ..i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -73,10 +74,12 @@ def export_root(ca_directory: Path, target: Path, password: str = "") -> None:
     suffix = target.suffix.lower()
     if suffix not in _CERTIFICATE_ENCODINGS and suffix not in _PKCS12_SUFFIXES:
         raise ValueError(
-            f"Formato não suportado: {target.name}. Use .pem, .crt, .cer, .der, .p12 ou .pfx."
+            tr("Formato não suportado: {name}. Use .pem, .crt, .cer, .der, .p12 ou .pfx.").format(
+                name=target.name
+            )
         )
     if suffix in _PKCS12_SUFFIXES and not password:
-        raise ValueError("Informe uma senha: o arquivo .p12 leva a chave privada da CA.")
+        raise ValueError(tr("Informe uma senha: o arquivo .p12 leva a chave privada da CA."))
     # O mitmproxy-ca.pem é o que o proxy usa de fato; os outros arquivos da pasta são
     # cópias que podem faltar (ex.: depois de importar uma CA própria).
     source = ca_directory / CA_FILE
@@ -85,24 +88,34 @@ def export_root(ca_directory: Path, target: Path, password: str = "") -> None:
         certificate = x509.load_pem_x509_certificates(raw)[0]
     except OSError:
         raise ValueError(
-            f"Não achei a CA do proxy em {source}. Ligue o proxy uma vez para criá-la."
+            tr("Não achei a CA do proxy em {source}. Ligue o proxy uma vez para criá-la.").format(
+                source=source
+            )
         ) from None
     except ValueError:
-        raise ValueError(f"A CA em {source} não é um PEM válido.") from None
+        raise ValueError(
+            tr("A CA em {source} não é um PEM válido.").format(source=source)
+        ) from None
     if suffix in _CERTIFICATE_ENCODINGS:
         data, mode = certificate.public_bytes(_CERTIFICATE_ENCODINGS[suffix]), 0o644
     else:
         try:
             key = certs.load_pem_private_key(raw, None)
         except (TypeError, ValueError):  # TypeError: a chave tem senha (opção cert_passphrase)
-            raise ValueError(f"Não consegui ler a chave da CA em {source}.") from None
+            raise ValueError(
+                tr("Não consegui ler a chave da CA em {source}.").format(source=source)
+            ) from None
         encryption = serialization.BestAvailableEncryption(password.encode())
         data = pkcs12.serialize_key_and_certificates(None, key, certificate, None, encryption)
         mode = 0o600
     try:
         _write(target, data, mode)
     except OSError as error:
-        raise ValueError(f"Não consegui gravar {target}: {error.strerror or error}") from None
+        raise ValueError(
+            tr("Não consegui gravar {target}: {valor}").format(
+                target=target, valor=error.strerror or error
+            )
+        ) from None
 
 
 # --- certificados de servidor -------------------------------------------------
@@ -123,14 +136,18 @@ def server_certificate_options(
     for entry, _ in loaded:
         if not _SERVER_HOST.fullmatch(entry.host.strip()):
             raise ValueError(
-                f"Certificado de {entry.host.strip()}: o curinga só vale no começo do host, "
-                "como *.exemplo.com (ou * para todos)."
+                tr(
+                    "Certificado de {strip}: o curinga só vale no começo do host, como "
+                    "*.exemplo.com (ou * para todos)."
+                ).format(strip=entry.host.strip())
             )
     try:
         files = _cache(loaded, cache_directory)
     except OSError as error:
         raise ValueError(
-            f"Não consegui gravar os certificados em {cache_directory}: {error.strerror or error}"
+            tr("Não consegui gravar os certificados em {cache_directory}: {valor}").format(
+                cache_directory=cache_directory, valor=error.strerror or error
+            )
         ) from None
     return [
         f"{entry.host.strip().lower()}={file}"
@@ -224,31 +241,35 @@ class ClientCertificates:
 
 def _load(entry: CertificateFile) -> _Identity:
     """Abre e valida a entrada. ValueError, com o host e o arquivo, se ela não servir."""
-    host, path = entry.host.strip() or "(sem host)", Path(entry.path).expanduser()
+    host, path = entry.host.strip() or tr("(sem host)"), Path(entry.path).expanduser()
     try:
         identity = _identity(entry, path)
     except ValueError as error:
-        raise ValueError(f"Certificado de {host} ({path}): {error}.") from None
+        raise ValueError(
+            tr("Certificado de {host} ({path}): {error}.").format(host=host, path=path, error=error)
+        ) from None
     _warn_if_out_of_validity(host, path, identity.certificates[0])
     return identity
 
 
 def _identity(entry: CertificateFile, path: Path) -> _Identity:
     if not entry.host.strip():
-        raise ValueError("informe o host (ou * para todos)")
+        raise ValueError(tr("informe o host (ou * para todos)"))
     if not entry.path.strip():
-        raise ValueError("escolha o arquivo")
+        raise ValueError(tr("escolha o arquivo"))
     try:
         raw = path.read_bytes()
     except IsADirectoryError:
-        raise ValueError("é uma pasta; escolha o arquivo .p12, .pfx ou .pem") from None
+        raise ValueError(tr("é uma pasta; escolha o arquivo .p12, .pfx ou .pem")) from None
     except OSError as error:
-        raise ValueError(f"não consegui ler o arquivo ({error.strerror or error})") from None
+        raise ValueError(
+            tr("não consegui ler o arquivo ({valor})").format(valor=error.strerror or error)
+        ) from None
     password = entry.password.encode() or None
     is_pem = b"-----BEGIN" in raw
     key, chain = _from_pem(raw, password) if is_pem else _from_pkcs12(raw, password)
     if chain[0].public_key() != key.public_key():
-        raise ValueError("a chave privada não é a do certificado")
+        raise ValueError(tr("a chave privada não é a do certificado"))
     return _Identity(key, chain, usable_as_is=is_pem and password is None)
 
 
@@ -256,17 +277,17 @@ def _from_pem(
     raw: bytes, password: bytes | None
 ) -> tuple[pkcs12.PKCS12PrivateKeyTypes, tuple[x509.Certificate, ...]]:
     if b"PRIVATE KEY-----" not in raw:
-        raise ValueError("o PEM não tem a chave privada; junte chave e certificado num arquivo")
+        raise ValueError(tr("o PEM não tem a chave privada; junte chave e certificado num arquivo"))
     try:
         key = certs.load_pem_private_key(raw, password)
     except TypeError:
-        raise ValueError("a chave privada tem senha; informe-a") from None
+        raise ValueError(tr("a chave privada tem senha; informe-a")) from None
     except ValueError:
-        raise ValueError("senha errada ou chave privada ilegível") from None
+        raise ValueError(tr("senha errada ou chave privada ilegível")) from None
     try:
         return key, tuple(x509.load_pem_x509_certificates(raw))
     except ValueError:
-        raise ValueError("o PEM não tem o certificado") from None
+        raise ValueError(tr("o PEM não tem o certificado")) from None
 
 
 def _from_pkcs12(
@@ -276,14 +297,14 @@ def _from_pkcs12(
         key, certificate, chain = pkcs12.load_key_and_certificates(raw, password)
     except ValueError:
         raise ValueError(
-            "não abriu como PKCS#12: senha errada ou arquivo corrompido (ou não é .p12/.pem)"
+            tr("não abriu como PKCS#12: senha errada ou arquivo corrompido (ou não é .p12/.pem)")
         ) from None
     if key is None:
-        raise ValueError("o PKCS#12 não tem a chave privada")
+        raise ValueError(tr("o PKCS#12 não tem a chave privada"))
     if not isinstance(key, pkcs12.PKCS12PrivateKeyTypes):
-        raise ValueError("a chave privada não é de um tipo que assina no TLS")
+        raise ValueError(tr("a chave privada não é de um tipo que assina no TLS"))
     if certificate is None:
-        raise ValueError("o PKCS#12 não tem o certificado")
+        raise ValueError(tr("o PKCS#12 não tem o certificado"))
     return key, (certificate, *chain)
 
 

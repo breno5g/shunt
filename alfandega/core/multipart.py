@@ -21,6 +21,8 @@ from email.parser import HeaderParser
 from email.utils import collapse_rfc2231_value
 from itertools import pairwise
 
+from ..i18n import tr
+
 Pair = tuple[str, str]
 
 LOCKED = "⟦"
@@ -82,11 +84,11 @@ def _lock_reason(message: Message, content: str) -> str:
         return f"arquivo {filename}, {media}"
     name = message.get_param("name", header="content-disposition")
     if message.get_content_disposition() != "form-data" or name is None:
-        return "parte sem nome de campo"
+        return tr("parte sem nome de campo")
     encoding = str(message.get("Content-Transfer-Encoding", "")).strip().lower()
     if media != "text/plain" or encoding not in _PLAIN_ENCODINGS:
         return " ".join(filter(None, (media, encoding)))
-    return "texto reservado" if is_locked(content) else ""
+    return tr("texto reservado") if is_locked(content) else ""
 
 
 def _part(number: int, raw: str) -> _Part:
@@ -129,10 +131,14 @@ def _delimiters(body: str, boundary: str) -> list[_Delimiter]:
 def _parse(body: str, content_type: str) -> _Form:
     boundary = boundary_of(content_type)
     if boundary is None:
-        raise ValueError("O Content-Type não é multipart/form-data com boundary")
+        raise ValueError(tr("O Content-Type não é multipart/form-data com boundary"))
     found = _delimiters(body, boundary)
     if not found:
-        raise ValueError(f"O corpo não é multipart: falta o delimitador --{boundary}")
+        raise ValueError(
+            tr("O corpo não é multipart: falta o delimitador --{boundary}").format(
+                boundary=boundary
+            )
+        )
     last = found[-1]
     raws = [body[before.end : after.start] for before, after in pairwise(found)]
     tail = body[last.end :]
@@ -162,7 +168,7 @@ def form_pairs(body: str, content_type: str) -> list[Pair]:
 
 def _new_head(name: str, newline: str) -> str:
     if "\r" in name or "\n" in name:
-        raise ValueError(f"Nome de campo com quebra de linha: {name!r}")
+        raise ValueError(tr("Nome de campo com quebra de linha: {name!r}").format(name=name))
     quoted = name.replace("\\", "\\\\").replace('"', '\\"')
     return f'Content-Disposition: form-data; name="{quoted}"{newline}{newline}'
 
@@ -178,7 +184,9 @@ def _raw_part(pair: Pair, form: _Form, fields: dict[str, list[_Part]]) -> str:
     if is_locked(value):
         original = next((part for part in form.parts if part.value == value), None)
         if original is None:
-            raise ValueError(f"Este valor não é de nenhuma parte do corpo: {value}")
+            raise ValueError(
+                tr("Este valor não é de nenhuma parte do corpo: {value}").format(value=value)
+            )
         return original.raw
     originals = fields.get(name)
     return (originals.pop(0).head if originals else _new_head(name, form.newline)) + value
@@ -190,10 +198,12 @@ def _checked(result: str, content_type: str, pairs: list[Pair]) -> str:
     for (name, value), got in zip(pairs, parsed, strict=False):
         if got != value and not (is_locked(got) and is_locked(value)):
             raise ValueError(
-                f"O valor do campo {name!r} se confunde com o delimitador do multipart"
+                tr("O valor do campo {name!r} se confunde com o delimitador do multipart").format(
+                    name=name
+                )
             )
     if len(parsed) != len(pairs):
-        raise ValueError("Um dos valores se confunde com o delimitador do multipart")
+        raise ValueError(tr("Um dos valores se confunde com o delimitador do multipart"))
     return result
 
 

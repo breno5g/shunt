@@ -25,6 +25,8 @@ from mitmproxy import connection, http
 from mitmproxy.net.http import url as url_parser
 from mitmproxy.net.http.http1 import read
 
+from ..i18n import tr
+
 SUFFIXES = frozenset({".pcap", ".pcapng", ".cap"})
 MAX_FILE_BYTES = 512 * 1024 * 1024
 """O arquivo é lido inteiro para a memória; o pico fica em poucas vezes o tamanho dele."""
@@ -78,20 +80,24 @@ def _read(path: Path) -> memoryview:
     with path.open("rb") as file:
         data = file.read(MAX_FILE_BYTES + 1)
     if len(data) > MAX_FILE_BYTES:
-        raise ValueError(f"a captura é grande demais (o limite é de {MAX_FILE_BYTES} bytes)")
+        raise ValueError(
+            tr("a captura é grande demais (o limite é de {MAX_FILE_BYTES} bytes)").format(
+                MAX_FILE_BYTES=MAX_FILE_BYTES
+            )
+        )
     return memoryview(data)
 
 
 def _pcap(data: memoryview, order: str, fractions: int) -> Iterator[_Packet]:
     if len(data) < 24:
-        raise ValueError("cabeçalho pcap incompleto")
+        raise ValueError(tr("cabeçalho pcap incompleto"))
     linktype = struct.unpack_from(f"{order}I", data, 20)[0] & 0xFFFF
     record = struct.Struct(f"{order}IIII")
     pos = 24
     while pos + record.size <= len(data):
         seconds, fraction, size, _ = record.unpack_from(data, pos)
         if size > _MAX_PACKET_BYTES:
-            raise ValueError(f"pacote de tamanho inválido na posição {pos}")
+            raise ValueError(tr("pacote de tamanho inválido na posição {pos}").format(pos=pos))
         pos += record.size
         if pos + size > len(data):
             return  # captura cortada no último pacote: vale o que veio antes
@@ -129,7 +135,7 @@ def _enhanced_packet(order: str, body: memoryview, interfaces: list[_Interface])
     index, high, low, size = struct.unpack_from(f"{order}IIII", body)
     interface = interfaces[index]
     if size > len(body) - 20:
-        raise ValueError("pacote maior que o bloco que o contém")
+        raise ValueError(tr("pacote maior que o bloco que o contém"))
     moment = ((high << 32) | low) / interface.ticks + interface.offset
     return moment, interface.linktype, body[20 : 20 + size]
 
@@ -151,18 +157,18 @@ def _pcapng(data: memoryview) -> Iterator[_Packet]:
             order = _PCAPNG_ORDER.get(bytes(data[pos + 8 : pos + 12]), "")
             interfaces = []
             if not order:
-                raise ValueError(f"cabeçalho de seção inválido na posição {pos}")
+                raise ValueError(tr("cabeçalho de seção inválido na posição {pos}").format(pos=pos))
         kind, size = struct.unpack_from(f"{order}II", data, pos)
         if size < 12 or size % 4:
-            raise ValueError(f"bloco de tamanho inválido na posição {pos}")
+            raise ValueError(tr("bloco de tamanho inválido na posição {pos}").format(pos=pos))
         if pos + size > len(data):
             if section:
-                raise ValueError("cabeçalho de seção incompleto")
+                raise ValueError(tr("cabeçalho de seção incompleto"))
             return  # captura cortada no último bloco: vale o que veio antes
         body = data[pos + 8 : pos + size - 4]
         try:
             if struct.unpack_from(f"{order}I", data, pos + size - 4)[0] != size:
-                raise ValueError("os dois tamanhos do bloco não batem")
+                raise ValueError(tr("os dois tamanhos do bloco não batem"))
             if kind == _INTERFACE_BLOCK:
                 interfaces.append(_interface(order, body))
             elif kind == _ENHANCED_PACKET:
@@ -170,7 +176,9 @@ def _pcapng(data: memoryview) -> Iterator[_Packet]:
             elif kind == _SIMPLE_PACKET:
                 yield _simple_packet(order, body, interfaces[0])
         except (struct.error, IndexError, ValueError) as error:
-            raise ValueError(f"bloco corrompido na posição {pos}: {error}") from error
+            raise ValueError(
+                tr("bloco corrompido na posição {pos}: {error}").format(pos=pos, error=error)
+            ) from error
         pos += size
 
 
@@ -180,7 +188,7 @@ def _packets(data: memoryview) -> Iterator[_Packet]:
         return _pcap(data, *_PCAP_MAGIC[magic])
     if magic == _SECTION:
         return _pcapng(data)
-    raise ValueError("não é uma captura pcap nem pcapng")
+    raise ValueError(tr("não é uma captura pcap nem pcapng"))
 
 
 # --- Enlace, IP e TCP -----------------------------------------------------------------
@@ -375,7 +383,11 @@ def _connections(packets: Iterable[_Packet]) -> list[_Connection]:
             found.append(item)
         item.halves[backwards].add(moment, seq, flags, payload)
     if foreign and not understood:
-        raise ValueError(f"tipo de enlace não suportado: {', '.join(map(str, sorted(foreign)))}")
+        raise ValueError(
+            tr("tipo de enlace não suportado: {join}").format(
+                join=", ".join(map(str, sorted(foreign)))
+            )
+        )
     return found
 
 
@@ -394,7 +406,7 @@ def _dechunk(data: bytes, pos: int) -> tuple[bytes, int, bool]:
     while (eol := data.find(b"\r\n", pos)) >= 0:
         size = int(data[pos:eol].partition(b";")[0], 16)
         if size < 0:
-            raise ValueError("chunk de tamanho negativo")
+            raise ValueError(tr("chunk de tamanho negativo"))
         if size == 0:
             # Depois do último chunk vêm os trailers (descartados) e uma linha em branco.
             end = data.find(b"\r\n\r\n", eol)
@@ -404,7 +416,7 @@ def _dechunk(data: bytes, pos: int) -> tuple[bytes, int, bool]:
         if pos + 2 > len(data):
             break
         if data[pos : pos + 2] != b"\r\n":
-            raise ValueError("chunk sem terminador")
+            raise ValueError(tr("chunk sem terminador"))
         pos += 2
     return bytes(body), len(data), False
 
@@ -446,7 +458,7 @@ def _request_head(lines: list[bytes]) -> http.Request:
     request = read.read_request_head(lines)
     # "PRI * HTTP/2.0" (o prefácio do HTTP/2) também tem cara de linha de pedido.
     if not (request.is_http10 or request.is_http11) or not _METHOD.fullmatch(request.data.method):
-        raise ValueError("não é um pedido HTTP/1.x")
+        raise ValueError(tr("não é um pedido HTTP/1.x"))
     return request
 
 
@@ -454,7 +466,7 @@ def _response_head(lines: list[bytes]) -> http.Response:
     """Linha de status e cabeçalhos; ValueError se não forem de uma resposta HTTP/1.x."""
     response = read.read_response_head(lines)
     if not (response.is_http10 or response.is_http11) or not 100 <= response.status_code <= 999:
-        raise ValueError("não é uma resposta HTTP/1.x")
+        raise ValueError(tr("não é uma resposta HTTP/1.x"))
     return response
 
 
@@ -577,5 +589,7 @@ def load(path: Path) -> list[http.HTTPFlow]:
     try:
         flows = [flow for item in _connections(_packets(_read(path))) for flow in _flows(item)]
     except Exception as error:  # arquivo não confiável: nenhuma falha de leitura vaza crua
-        raise ValueError(f"Não foi possível ler {path.name}: {error}") from error
+        raise ValueError(
+            tr("Não foi possível ler {name}: {error}").format(name=path.name, error=error)
+        ) from error
     return sorted(flows, key=lambda flow: flow.request.timestamp_start)

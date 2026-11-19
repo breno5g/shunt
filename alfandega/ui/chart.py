@@ -10,6 +10,7 @@ gi.require_version("Gtk", "4.0")
 import cairo  # noqa: E402
 from gi.repository import Gtk  # noqa: E402
 
+from ..i18n import tr  # noqa: E402
 from ..proxy.engine import FlowRow  # noqa: E402
 
 ROW_HEIGHT = 22
@@ -89,4 +90,8 @@ class TimelineChart(Gtk.DrawingArea):
             context.fill()
         context.set_source_rgba(*text[:3], 0.7)
         context.move_to(LABEL_WIDTH, len(self._rows) * ROW_HEIGHT + 15)
-        context.show_text(f"período: {total * 1000:.0f} ms · {len(self._rows)} requisições")
+        context.show_text(
+            tr("período: {valor:.0f} ms · {len} requisições").format(
+                valor=total * 1000, len=len(self._rows)
+            )
+        )

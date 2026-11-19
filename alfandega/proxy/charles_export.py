@@ -32,9 +32,10 @@ from xml.sax.saxutils import escape
 from mitmproxy import connection, http
 
 from .. import __version__
+from ..i18n import tr
 from .charles_io import CONVERT_TIMEOUT_S
 
-_CHLS_HELP = (
+_CHLS_HELP = tr(
     "o formato .chls só é gravado com o Charles instalado (comando 'charles' no PATH ou "
     "variável CHARLES_BIN). Salve como JSON do Charles (.chlsj), que o Charles também abre."
 )
@@ -399,7 +400,9 @@ def _json(flows: Sequence[http.HTTPFlow]) -> bytes:
 def _xml_safe(text: str) -> str:
     if _NOT_TEXT.search(text):
         raise ValueError(
-            f"{text[:60]!r} tem caracteres que o XML não aceita; salve em .chlsj ou .trace"
+            tr("{text!r} tem caracteres que o XML não aceita; salve em .chlsj ou .trace").format(
+                text=text[:60]
+            )
         )
     return text
 
@@ -581,9 +584,13 @@ def _chls(flows: Sequence[http.HTTPFlow]) -> bytes:
             )
             data = converted.read_bytes()
         except (OSError, subprocess.SubprocessError) as error:
-            raise ValueError(f"o Charles não converteu a sessão; {_CHLS_HELP}") from error
+            raise ValueError(
+                tr("o Charles não converteu a sessão; {CHLS_HELP}").format(CHLS_HELP=_CHLS_HELP)
+            ) from error
     if not data:
-        raise ValueError(f"o Charles gravou um arquivo vazio; {_CHLS_HELP}")
+        raise ValueError(
+            tr("o Charles gravou um arquivo vazio; {CHLS_HELP}").format(CHLS_HELP=_CHLS_HELP)
+        )
     return data
 
 
@@ -621,12 +628,18 @@ def save(flows: Sequence[http.HTTPFlow], path: Path) -> None:
     """
     writer = _WRITERS.get(path.suffix.lower())
     if writer is None:
-        raise ValueError(f"Formato do Charles não suportado: {path.suffix or path.name}")
+        raise ValueError(
+            tr("Formato do Charles não suportado: {valor}").format(valor=path.suffix or path.name)
+        )
     try:
         _write_atomically(path, writer(flows))
     except OSError as error:
         raise ValueError(
-            f"Não foi possível gravar {path.name}: {error.strerror or error}"
+            tr("Não foi possível gravar {name}: {valor}").format(
+                name=path.name, valor=error.strerror or error
+            )
         ) from error
     except ValueError as error:
-        raise ValueError(f"Não foi possível gravar {path.name}: {error}") from error
+        raise ValueError(
+            tr("Não foi possível gravar {name}: {error}").format(name=path.name, error=error)
+        ) from error

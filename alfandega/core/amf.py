@@ -51,6 +51,8 @@ from typing import NoReturn
 from alfandega.core import body_tree
 from alfandega.core.body_tree import TreeNode
 
+from ..i18n import tr
+
 MAX_DEPTH = 100
 
 _VERSIONS = (0, 1, 3)  # 1 não existe na especificação, mas o Flash Media Server envia
@@ -168,7 +170,7 @@ class _Open:
     def close(self) -> TreeNode:
         total = len(self.box.items) + self.box.left
         left = total - len(self.children)
-        rest = (TreeNode(f"… mais {left}", ""),) if left else ()
+        rest = (TreeNode(tr("… mais {count}").format(count=left), ""),) if left else ()
         summary = f"{self.box.label} {self.box.brackets[0]}{total}{self.box.brackets[1]}"
         return TreeNode(self.name, summary.lstrip(), (*self.children, *rest))
 
@@ -228,8 +230,10 @@ def _bytes(data: bytes) -> str:
 
 def _cycle(stack: list[_Open], level: int) -> str:
     up = len(stack) - level
-    unit = "nível" if up == 1 else "níveis"
-    return f"referência circular a {_short(stack[level].name)} ({up} {unit} acima)"
+    unit = tr("nível") if up == 1 else tr("níveis")
+    return tr("referência circular a {short} ({up} {unit} acima)").format(
+        short=_short(stack[level].name), up=up, unit=unit
+    )
 
 
 def _tree(name: str, root: _Box) -> TreeNode:
@@ -270,26 +274,34 @@ def _parse_double(text: str) -> float:
     if text in _SPECIAL_NUMBERS:
         return _SPECIAL_NUMBERS[text]
     if not _DECIMAL.fullmatch(text):
-        raise ValueError(f"{_quoted(text)} não é um número (ex.: 1, -2.5, 1e3, NaN, Infinity)")
+        raise ValueError(
+            tr("{quoted} não é um número (ex.: 1, -2.5, 1e3, NaN, Infinity)").format(
+                quoted=_quoted(text)
+            )
+        )
     number = float(text)
     if math.isinf(number):
-        raise ValueError(f"{text} não cabe num número de 64 bits")
+        raise ValueError(tr("{text} não cabe num número de 64 bits").format(text=text))
     return number
 
 
 def _parse_integer(text: str, low: int, high: int) -> int:
     text = text.strip()
     if not _INTEGER.fullmatch(text):
-        raise ValueError(f"{_quoted(text)} não é um inteiro")
+        raise ValueError(tr("{quoted} não é um inteiro").format(quoted=_quoted(text)))
     if len(text) > 20 or not low <= int(text) <= high:
-        raise ValueError(f"{text} está fora do intervalo deste inteiro ({low} a {high})")
+        raise ValueError(
+            tr("{text} está fora do intervalo deste inteiro ({low} a {high})").format(
+                text=text, low=low, high=high
+            )
+        )
     return int(text)
 
 
 def _parse_boolean(text: str) -> bool:
     text = text.strip()
     if text not in ("true", "false"):
-        raise ValueError(f"{_quoted(text)} não é true nem false")
+        raise ValueError(tr("{quoted} não é true nem false").format(quoted=_quoted(text)))
     return text == "true"
 
 
@@ -302,7 +314,9 @@ def _parse_date(text: str) -> float:
     except (ValueError, OverflowError):
         example = "2023-11-14T22:13:20.123Z"
         raise ValueError(
-            f"{_quoted(text)} não é uma data ISO 8601 com fuso (ex.: {example})"
+            tr("{quoted} não é uma data ISO 8601 com fuso (ex.: {example})").format(
+                quoted=_quoted(text), example=example
+            )
         ) from None
 
 
@@ -311,7 +325,7 @@ def _utf8(text: str) -> bytes:
     try:
         return text.encode()
     except UnicodeEncodeError:
-        raise ValueError("o texto tem uma metade solta de par substituto") from None
+        raise ValueError(tr("o texto tem uma metade solta de par substituto")) from None
 
 
 def _u29_bytes(value: int) -> bytes:
@@ -359,7 +373,11 @@ def _encode_envelope_text(text: str) -> bytes:
     """Nome de cabeçalho, alvo e resposta: 16 bits de tamanho, sem versão longa."""
     data = _utf8(text)
     if len(data) > 0xFFFF:
-        raise ValueError(f"o texto tem {len(data)} bytes em UTF-8 e aqui cabem no máximo 65535")
+        raise ValueError(
+            tr("o texto tem {len} bytes em UTF-8 e aqui cabem no máximo 65535").format(
+                len=len(data)
+            )
+        )
     return len(data).to_bytes(2) + data
 
 
@@ -381,7 +399,11 @@ def _encode_vr(text: str) -> bytes:
     """String ou XML do AMF3: tamanho em U29 com o bit de valor em linha, depois os bytes."""
     data = _utf8(text)
     if len(data) > _MAX_U28:
-        raise ValueError(f"o texto tem {len(data)} bytes; o AMF3 aceita no máximo {_MAX_U28}")
+        raise ValueError(
+            tr("o texto tem {len} bytes; o AMF3 aceita no máximo {MAX_U28}").format(
+                len=len(data), MAX_U28=_MAX_U28
+            )
+        )
     return _u29_bytes(len(data) << 1 | 1) + data
 
 
@@ -409,10 +431,12 @@ class _Reader:
     def packet(self) -> _Box:
         version = self._u16()
         if version not in _VERSIONS:
-            raise ValueError(f"O corpo não é AMF: versão {version} desconhecida")
+            raise ValueError(
+                tr("O corpo não é AMF: versão {version} desconhecida").format(version=version)
+            )
         root = _Box("{}", path="")
-        self._add(root, "versão", str(version))
-        headers = self._child(root, "cabeçalhos", "[]")
+        self._add(root, tr("versão"), str(version))
+        headers = self._child(root, tr("cabeçalhos"), "[]")
         messages = self._child(root, "mensagens", "[]")
         try:
             for index in range(self._u16()):
@@ -420,18 +444,26 @@ class _Reader:
             for index in range(self._u16()):
                 self._message(self._child(messages, index, "{}"))
         except _Halt:
-            self._add(root, "…", "leitura interrompida: não dá para saber onde a mensagem termina")
+            self._add(
+                root, "…", tr("leitura interrompida: não dá para saber onde a mensagem termina")
+            )
             return root
         if self._pos < len(self._data):
             extra = len(self._data) - self._pos
-            raise ValueError(f"O corpo não é AMF válido: sobram {extra} bytes depois do pacote")
+            raise ValueError(
+                tr("O corpo não é AMF válido: sobram {extra} bytes depois do pacote").format(
+                    extra=extra
+                )
+            )
         return root
 
     def _header(self, entry: _Box) -> None:
         self._add(entry, "nome", *self._envelope_text())
         start = self._pos
         must = _boolean(self._u8())
-        self._add(entry, "obrigatório", must, self._edit("booleano", must, start, _encode_boolean0))
+        self._add(
+            entry, tr("obrigatório"), must, self._edit("booleano", must, start, _encode_boolean0)
+        )
         self._body(entry)
 
     def _message(self, entry: _Box) -> None:
@@ -453,7 +485,7 @@ class _Reader:
         end = self._pos + length
         self._objects0, self._strings, self._objects, self._traits = [], [], [], []
         try:
-            self._value0("valor", entry, 0)
+            self._value0(tr("valor"), entry, 0)
         except _Halt:
             self._payload.halted = True
             # O tamanho declarado é a única pista de onde o valor termina, e nem sempre vale:
@@ -483,7 +515,7 @@ class _Reader:
             return _CONSTANTS0[marker], None
         if marker == 0x00:
             shown = _number(self._double())
-            return shown, self._edit("número", shown, start, _encode_double)
+            return shown, self._edit(tr("número"), shown, start, _encode_double)
         if marker == 0x01:
             shown = _boolean(self._u8())
             return shown, self._edit("booleano", shown, start, _encode_boolean0)
@@ -548,7 +580,7 @@ class _Reader:
             return shown, self._edit("inteiro", shown, start, _encode_integer3)
         if marker == 0x05:
             shown = _number(self._double())
-            return shown, self._edit("número", shown, start, _encode_double)
+            return shown, self._edit(tr("número"), shown, start, _encode_double)
         return self._string_leaf3()
 
     def _complex3(self, marker: int, name: str | int, into: _Box, depth: int) -> None:
@@ -648,7 +680,7 @@ class _Reader:
             for layer in _SMALL_MESSAGES[class_name]:
                 self._flagged(layer, box, depth)
         else:
-            self._halt(box, "classe externalizável: o conteúdo tem formato próprio")
+            self._halt(box, tr("classe externalizável: o conteúdo tem formato próprio"))
 
     def _flagged(self, layer: tuple[tuple[str, ...], ...], box: _Box, depth: int) -> None:
         """Uma classe de mensagem compacta: bytes de flags (0x80 = vem outro) e os valores."""
@@ -661,7 +693,7 @@ class _Reader:
                 if not byte >> bit & 1:
                     continue
                 if bit >= len(names):
-                    self._halt(box, "mensagem compacta com um campo desconhecido")
+                    self._halt(box, tr("mensagem compacta com um campo desconhecido"))
                 self._value3(names[bit], box, depth)
 
     def _vector3(self, marker: int, box: _Box, count: int, depth: int) -> None:
@@ -681,7 +713,7 @@ class _Reader:
         raw = self._take(size)
         if marker == 0x0F:
             shown = _number(struct.unpack(">d", raw)[0])
-            return shown, self._edit("número", shown, start, _encode_double)
+            return shown, self._edit(tr("número"), shown, start, _encode_double)
         shown = str(int.from_bytes(raw, signed=marker == 0x0D))
         return shown, self._edit("inteiro", shown, start, _VECTOR_INTEGERS[marker])
 
@@ -690,8 +722,8 @@ class _Reader:
         self._u8()  # chaves fracas ou não: não muda a exibição
         for index in range(self._count(count, 2)):
             entry = self._child(box, index, "{}")
-            self._value3("chave", entry, depth)
-            self._value3("valor", entry, depth)
+            self._value3(tr("chave"), entry, depth)
+            self._value3(tr("valor"), entry, depth)
 
     def _date(self) -> tuple[str, _Edit | None]:
         """Data: double de milissegundos. Fora do alcance de datetime não é editável."""
@@ -699,7 +731,7 @@ class _Reader:
         milliseconds = self._double()
         moment = _iso_date(milliseconds)
         if moment is None:
-            return f"data inválida ({_number(milliseconds)} ms)", None
+            return tr("data inválida ({number} ms)").format(number=_number(milliseconds)), None
         return moment, self._edit("data", moment, start, _encode_date)
 
     # --- montagem e leitura crua ---
@@ -738,35 +770,47 @@ class _Reader:
         return _Edit(kind, value, start, self._pos, encode, strings)
 
     def _halt(self, box: _Box, reason: str) -> NoReturn:
-        self._add(box, "…", f"{reason}; não pode ser exibido")
+        self._add(box, "…", tr("{reason}; não pode ser exibido").format(reason=reason))
         raise _Halt
 
     def _deeper(self, depth: int) -> int:
         if depth >= MAX_DEPTH:
-            raise ValueError("AMF aninhado demais para exibir em árvore")
+            raise ValueError(tr("AMF aninhado demais para exibir em árvore"))
         return depth + 1
 
     def _lookup[T](self, table: list[T], index: int, kind: str) -> T:
         if index >= len(table):
-            raise ValueError(f"AMF inválido: referência a {kind} {index}, que não existe")
+            raise ValueError(
+                tr("AMF inválido: referência a {kind} {index}, que não existe").format(
+                    kind=kind, index=index
+                )
+            )
         return table[index]
 
     def _count(self, count: int, size: int) -> int:
         """Recusa uma contagem que não cabe no resto do corpo (`size` bytes ou mais por item)."""
         if count * size > len(self._data) - self._pos:
-            raise ValueError(f"AMF truncado: {count} itens declarados não cabem no corpo")
+            raise ValueError(
+                tr("AMF truncado: {count} itens declarados não cabem no corpo").format(count=count)
+            )
         return count
 
     def _unknown(self, encoding: str, marker: int) -> ValueError:
         return ValueError(
-            f"Marcador {encoding} desconhecido: 0x{marker:02X} na posição {self._pos - 1}"
+            tr("Marcador {encoding} desconhecido: 0x{marker:02X} na posição {valor}").format(
+                encoding=encoding, marker=marker, valor=self._pos - 1
+            )
         )
 
     def _take(self, size: int) -> bytes:
         end = self._pos + size
         if end > len(self._data):
             missing = end - len(self._data)
-            raise ValueError(f"AMF truncado: faltam {missing} bytes na posição {self._pos}")
+            raise ValueError(
+                tr("AMF truncado: faltam {missing} bytes na posição {pos}").format(
+                    missing=missing, pos=self._pos
+                )
+            )
         chunk = self._data[self._pos : end]
         self._pos = end
         return chunk
@@ -784,7 +828,9 @@ class _Reader:
             halves = chunk.decode("utf-8", "surrogatepass")
             return halves.encode("utf-16", "surrogatepass").decode("utf-16")
         except UnicodeDecodeError:
-            raise ValueError(f"AMF inválido: texto fora de UTF-8 na posição {start}") from None
+            raise ValueError(
+                tr("AMF inválido: texto fora de UTF-8 na posição {start}").format(start=start)
+            ) from None
 
     def _u8(self) -> int:
         return self._take(1)[0]
@@ -844,10 +890,10 @@ def _chosen(edits: dict[str, _Edit], changes: Mapping[str, str]) -> list[_Change
     seen: set[str] = set()
     for path, text in changes.items():
         if path in seen:
-            raise ValueError(f"Campo AMF repetido nas mudanças: {path}")
+            raise ValueError(tr("Campo AMF repetido nas mudanças: {path}").format(path=path))
         seen.add(path)
         if path not in edits:
-            raise ValueError(f"Campo AMF inexistente ou não editável: {path}")
+            raise ValueError(tr("Campo AMF inexistente ou não editável: {path}").format(path=path))
         if text != edits[path].value:  # o mesmo texto não toca nos bytes
             chosen.append((path, edits[path], text))
     return chosen
@@ -888,8 +934,11 @@ def _shifted(strings: _Payload, flips: list[_Change]) -> list[_Splice]:
         index = bisect_left(strings.strings, edit.start)
         if index in referenced:
             raise ValueError(
-                f"{path}: esta string se repete por referência em outro ponto do pacote e o AMF3"
-                " não referencia string vazia; ela não pode ficar vazia"
+                tr(
+                    "{path}: esta string se repete por referência em outro ponto do "
+                    "pacote e o AMF3 não referencia string vazia; ela não pode ficar "
+                    "vazia"
+                ).format(path=path)
             )
         removed.append(index)
     removed.sort()
@@ -949,7 +998,9 @@ def _check(edits: dict[str, _Edit], edited: bytes, changed: set[str]) -> None:
         after[path].value == edit.value for path, edit in edits.items() if path not in changed
     )
     if not kept:
-        raise ValueError("A mudança deixaria o pacote AMF com outra estrutura e não foi aplicada")
+        raise ValueError(
+            tr("A mudança deixaria o pacote AMF com outra estrutura e não foi aplicada")
+        )
 
 
 def amf_fields(body: bytes) -> list[AmfField]:
