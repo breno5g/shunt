@@ -1,6 +1,6 @@
 [project]
 name = "alfandega"
-version = "0.5.0"
+version = "0.3.0"
 description = "Proxy de depuração HTTP/HTTPS com interface GTK4 nativa, sobre o mitmproxy"
 requires-python = ">=3.12"
 # PyGObject (GTK4 + libadwaita) vem do sistema: python-gobject, gtk4, libadwaita.
