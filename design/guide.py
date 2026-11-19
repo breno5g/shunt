@@ -727,6 +727,12 @@ INDEX = [
         "pronto: linhas de preferência do libadwaita",
     ),
     ("Diálogo de perfis", "design/screens.py › perfis", "profiles_dialog.py", "pronto"),
+    (
+        "Menu de contexto",
+        "design/screens.py › menu-requisicao, menu-origem",
+        "flows.py _watch_menu_click · window.py flow_menu, origin_menu",
+        "pronto: menu do GTK, sem estilo nosso",
+    ),
     ("Banner, toast, diálogo de alerta", "—", "libadwaita, sem estilo nosso", "usados como são"),
     (
         "Barra de origens",

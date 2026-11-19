@@ -52,6 +52,8 @@ STATES = {
     "pausada": "1.1 · Janela principal · requisição pausada, esperando por você",
     "avisos": "1.1 · Janela principal · avisos: certificado recusado, cliente barrado, problema",
     "breakpoint": "1.1 · Janela principal · breakpoint por filtro ativo, com o popover aberto",
+    "menu-requisicao": "1.1 · Janela principal · clique direito numa requisição",
+    "menu-origem": "1.1 · Janela principal · clique direito numa origem",
     "limpar": "1.1 · Janela principal · confirmação ao limpar",
     "estreita": "1.1 · Janela principal · janela no tamanho mínimo (900 × 560)",
     "configuracoes": "2.1 · Configurações · página simples (Proxy)",
@@ -181,6 +183,14 @@ def seed(window: Window, state: str) -> None:
         window._show_status("Porta 8888 em uso por outro programa; o proxy está parado.")
     if state == "limpar":
         window.clear()
+    if state == "menu-requisicao":
+        browser._on_row_menu(browser.items[OPENED], browser.list, 320, 190)
+    if state == "menu-origem":
+        # Depois de a barra de origens montar as linhas (ela filtra num idle).
+        origin = browser._root.folders[API]
+        GLib.timeout_add(
+            300, lambda: browser._on_origin_menu(origin, browser.tree, 60, 40) or GLib.SOURCE_REMOVE
+        )
     if state == "breakpoint":
         window.breakpoint_entry.set_text("~d api.exemplo.com & ~q")
         window.breakpoint_entry.emit("activate")

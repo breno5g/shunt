@@ -76,6 +76,14 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - 2026-11-18 — O erro de um diálogo aparece no topo, logo abaixo do título, e a barra de páginas das Configurações rola — no pé, a mensagem ficava fora da área visível quando o diálogo era mais alto que a janela.
 - 2026-11-18 — Diálogos só de leitura (log, conexões, endereços, comparação) não têm mais um botão "Fechar" em destaque: fecham pelo X ou por Esc.
 - 2026-11-18 — Ícone do app: carimbo, escolhido entre três conceitos (carimbo, cancela, documento selado) — é o que continua legível a 16 px e o único que não parece o de outra categoria de app (a cancela vira pontinhos em tamanho pequeno; o documento selado lê como "arquivo verificado"). O simbólico aparece no estado vazio da primeira abertura.
+- 2026-11-18 — Clique direito, como no Charles: numa requisição abre o mesmo menu do botão "⋮" (com Reenviar no topo) e a seleciona; numa origem abre só as ações de host (breakpoint, Map, foco, não gravar, SSL, bloquear), que passam a valer para a origem escolhida — as ações existiam, mas a um clique a mais e só para a requisição aberta.
+
+## Próximos passos
+Pedidos do dono do projeto em 2026-11-18, ainda não começados:
+- Melhorar a UX mostrando o estado que hoje fica escondido. O primeiro exemplo: indicar visualmente o que já tem breakpoint configurado (na lista, nas origens e no menu).
+- Adicionar i18n: hoje todos os textos da interface estão fixos em português no código.
+- Organizar melhor os menus: o do cabeçalho e o de contexto da requisição, que tem 27 itens num nível só.
+- Testar acessibilidade e afins para levantar os problemas que existem (teclado, leitor de tela, contraste, alto contraste, tamanho de fonte).
 
 ## Perguntas em aberto
 - Até onde vai o tema de alfândega nos textos: os rótulos seguem técnicos, ou "liberado/retido" entra em algum lugar? (assumido: seguem técnicos)
