@@ -35,9 +35,13 @@ class FlowActions:
         self.copied_flows: set[str] = set()
 
     def sections(self) -> tuple[tuple[Action, ...], tuple[Action, ...], tuple[Action, ...]]:
-        """Ações que exigem exatamente uma requisição selecionada."""
+        """Ações que exigem exatamente uma requisição selecionada.
+
+        As do segundo grupo valem também para uma origem escolhida na barra lateral.
+        """
         return (
             (
+                ("Reenviar", "replay", self.window.replay),
                 ("Repetir N vezes…", "repeat", self.open_repeat),
                 ("Copiar URL", "copy-url", self.copy_url),
                 ("Copiar como cURL", "copy-curl", self.copy_curl),
@@ -242,12 +246,18 @@ class FlowActions:
     # --- regras a partir da requisição ---------------------------------------------
 
     def _location(self, host_only: bool) -> Location | None:
-        row = self._row()
-        if not row:
+        """Onde a ação vale: a requisição selecionada ou, sem ela, a origem escolhida."""
+        browser = self.window.browser
+        row, origin = self._row(), browser.selected_node()
+        if row:
+            url = row.host + row.path.partition("?")[0]
+        else:
+            url = browser.origin_url(origin) if origin else ""
+        if not url:
             return None
         if host_only:
-            return Location(host=urlsplit(row.host).hostname or "")
-        return location_of_url(row.host + row.path.partition("?")[0])
+            return Location(host=urlsplit(url).hostname or "")
+        return location_of_url(url)
 
     def _change(self, change: Callable[[Settings], Settings], message: str) -> None:
         self.window.toast(self.window.apply_settings(change(self.window.settings)) or message)

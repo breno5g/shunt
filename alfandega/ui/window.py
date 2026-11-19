@@ -418,11 +418,18 @@ class Window(Adw.ApplicationWindow):
         self.replay_button = Gtk.Button(
             label="Reenviar", tooltip_text="Envia a requisição como está no editor"
         )
-        self.replay_button.connect("clicked", lambda _b: self._replay())
+        self.replay_button.connect("clicked", lambda _b: self.replay())
 
         menu, self.single_flow_actions = self._menu(self.actions.sections())
         selection_menu, _ = self._menu((self.actions.selection_section(),))
         menu.append_section(None, selection_menu)
+        # O mesmo menu abre no clique direito de uma requisição; o das origens só tem as
+        # ações que fazem sentido para um host ou uma pasta.
+        self.flow_menu = menu
+        self.origin_actions = [name for _label, name, _handler in self.actions.sections()[1]]
+        self.origin_menu = Gio.Menu()
+        for label, name, _handler in self.actions.sections()[1]:
+            self.origin_menu.append(label, f"win.{name}")
         # Primeira linha: o que está aberto e o que dá para fazer com ele.
         self.flow_status = Gtk.Label(valign=Gtk.Align.CENTER)
         self.flow_title = Gtk.Label(
@@ -493,7 +500,9 @@ class Window(Adw.ApplicationWindow):
             bool(self.system_proxy),
         )
         empty.set_recording(self.record_button.get_active())
-        browser = FlowBrowser(self.refresh_detail, self._set_engine_filter, empty)
+        browser = FlowBrowser(
+            self.refresh_detail, self._set_engine_filter, empty, self.flow_menu, self.origin_menu
+        )
         browser.split.set_collapsed(self.narrow)
         browser.split.set_show_sidebar(not self.narrow)
         browser.has_focus_rules = bool(self.settings.view.focused)
@@ -718,6 +727,10 @@ class Window(Adw.ApplicationWindow):
             )
         self.flow_title.set_tooltip_text(self.flow_title.get_label())
         enable_actions(self.single_flow_actions, bool(row))
+        for name in self.origin_actions:  # valem também para a origem escolhida
+            action = self.lookup_action(name)
+            if isinstance(action, Gio.SimpleAction):
+                action.set_enabled(bool(row or node))
         for name, enabled in (
             ("compare", len(selected) == 2),
             ("save-all-bodies", bool(selected)),
@@ -853,7 +866,7 @@ class Window(Adw.ApplicationWindow):
         if row := self.browser.current():
             self.run(lambda: self.engine.kill(row.id))
 
-    def _replay(self) -> None:
+    def replay(self) -> None:
         row = self.browser.current()
         request = self.detail.request
         if row and self.run(

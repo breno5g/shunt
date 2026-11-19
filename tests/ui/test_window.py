@@ -200,6 +200,15 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         assert browser.current() is None and len(browser.visible_rows()) == 2
         assert "Requisições    2" in detail.overview.text
         assert "Host" not in browser.visible_column_titles()
+        # Sem requisição selecionada, as ações de host valem para a origem escolhida.
+        focus = win.lookup_action("focus-host")
+        replay = win.lookup_action("replay")
+        assert focus is not None and focus.get_enabled()
+        assert replay is not None and not replay.get_enabled()
+        assert browser.origin_url(host) == a
+        location = win.actions._location(host_only=True)
+        assert location is not None and location.host == "127.0.0.1"
+        assert browser.flow_popover is not None and browser.origin_popover is not None
 
         browser.search.set_text("naoexiste")
         yield
@@ -312,7 +321,7 @@ def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
         detail.response._format_json()
         assert '{\n  "ok": true\n}' in detail.response.text()
 
-        win._replay()
+        win.replay()
         yield
         yield
         assert _Origin.seen[-1] == "/api/x?id=2"

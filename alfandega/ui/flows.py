@@ -10,7 +10,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from ..proxy.engine import FlowRow  # noqa: E402
 
@@ -159,6 +159,29 @@ def summary_of(node: Node) -> str:
     return "\n".join(f"{label:<15}{value}" for label, value in lines)
 
 
+OnMenu = Callable[[GObject.Object, Gtk.Widget, float, float], None]
+"""Clique direito: o item da linha, o widget clicado e o ponto do clique dentro dele."""
+
+
+def _watch_menu_click(
+    content: Gtk.Widget, bound: dict[Gtk.Widget, GObject.Object], on_menu: OnMenu
+) -> None:
+    """Avisa `on_menu` do clique direito em `content`, com o item que estiver ligado a ele.
+
+    O gesto fica no conteúdo da célula (um widget nosso) e o item vem de `bound`, que o
+    factory atualiza a cada bind: assim não é preciso tocar nos widgets internos da lista.
+    """
+
+    def pressed(gesture: Gtk.GestureClick, _presses: int, x: float, y: float) -> None:
+        widget = gesture.get_widget()
+        if widget is not None and widget in bound:
+            on_menu(bound[widget], widget, x, y)
+
+    click = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+    click.connect("pressed", pressed)
+    content.add_controller(click)
+
+
 LABEL_KINDS: dict[str, dict[str, Any]] = {
     "": {},
     "pill": {"halign": Gtk.Align.START, "ellipsize": Pango.EllipsizeMode.NONE},
@@ -176,6 +199,7 @@ def bound_label_factory(
     extra_index: int | None = None,
     classes: bool = True,
     kind: str = "",
+    on_menu: OnMenu | None = None,
 ) -> Gtk.SignalListItemFactory:
     """Células cujo texto e destaque acompanham as propriedades do item.
 
@@ -183,7 +207,7 @@ def bound_label_factory(
     abrir/fechar na célula. Com `extra_index`, o texto é aquela posição da propriedade
     `extra` (colunas de cabeçalho). `classes=False` para itens sem a propriedade css_classes.
     `kind` escolhe o rótulo: "pill" (pílula de status), "number" (alinhado à direita) ou
-    "dim" (secundário).
+    "dim" (secundário). `on_menu` recebe o clique direito numa célula.
 
     A marcação e a faixa da linha vão no conteúdo de cada célula, que o style.css estica
     até as bordas: o GTK não entrega a linha ao factory, e alcançá-la por get_parent()
@@ -199,17 +223,19 @@ def bound_label_factory(
 
     factory = Gtk.SignalListItemFactory()
     bindings: dict[Gtk.ListItem, list[GObject.Binding]] = {}
+    bound: dict[Gtk.Widget, GObject.Object] = {}
 
     def setup(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         label = Gtk.Label(**{"xalign": 0, "ellipsize": Pango.EllipsizeMode.END} | LABEL_KINDS[kind])
+        content: Gtk.Widget = label
         if expander:
-            cell.set_child(Gtk.TreeExpander(child=label))
+            content = Gtk.TreeExpander(child=label)
         elif kind in BOXED_KINDS:
-            box = Gtk.Box()
-            box.append(label)
-            cell.set_child(box)
-        else:
-            cell.set_child(label)
+            content = Gtk.Box()
+            content.append(label)
+        cell.set_child(content)
+        if on_menu:
+            _watch_menu_click(content, bound, on_menu)
 
     def bind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         content, item = cell.get_child(), cell.get_item()
@@ -223,6 +249,7 @@ def bound_label_factory(
             label = content.get_first_child()
         if content is None or label is None or item is None:
             return
+        bound[content] = item
         flags = GObject.BindingFlags.SYNC_CREATE
         bindings[cell] = [
             item.bind_property(prop, label, "label", flags)
@@ -240,6 +267,8 @@ def bound_label_factory(
     def unbind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         for binding in bindings.pop(cell, []):
             binding.unbind()
+        if (content := cell.get_child()) is not None:
+            bound.pop(content, None)
 
     factory.connect("setup", setup)
     factory.connect("bind", bind)
@@ -248,7 +277,12 @@ def bound_label_factory(
 
 
 def _column(
-    title: str, prop: str, sort_key: Callable[[FlowRow], Any], width: int, kind: str
+    title: str,
+    prop: str,
+    sort_key: Callable[[FlowRow], Any],
+    width: int,
+    kind: str,
+    on_menu: OnMenu | None = None,
 ) -> Gtk.ColumnViewColumn:
     def compare(first: object, second: object, _data: object = None) -> int:
         assert isinstance(first, RowItem) and isinstance(second, RowItem)
@@ -257,7 +291,7 @@ def _column(
 
     return Gtk.ColumnViewColumn(
         title=title,
-        factory=bound_label_factory(prop, kind=kind),
+        factory=bound_label_factory(prop, kind=kind, on_menu=on_menu),
         sorter=Gtk.CustomSorter.new(compare),
         expand=width == EXPAND,
         fixed_width=width if width > 0 else -1,
@@ -282,16 +316,19 @@ COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], int, str], ...] = (
 )
 
 
-def _origin_factory() -> Gtk.SignalListItemFactory:
+def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
     """Linha da barra de origens: nome, contagem e a faixa de quem precisa de atenção."""
     factory = Gtk.SignalListItemFactory()
     bindings: dict[Gtk.ListItem, list[GObject.Binding]] = {}
+    bound: dict[Gtk.Widget, GObject.Object] = {}
 
     def setup(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         box = Gtk.Box(spacing=6)
         box.append(Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
         box.append(Gtk.Label(css_classes=["dim-label", "numeric"]))
-        cell.set_child(Gtk.TreeExpander(child=box))
+        expander = Gtk.TreeExpander(child=box)
+        cell.set_child(expander)
+        _watch_menu_click(expander, bound, on_menu)
 
     def bind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         expander, tree_row = cell.get_child(), cell.get_item()
@@ -303,6 +340,7 @@ def _origin_factory() -> Gtk.SignalListItemFactory:
         if node is None or name is None or count is None:
             return
         expander.set_list_row(tree_row)
+        bound[expander] = node
         flags = GObject.BindingFlags.SYNC_CREATE
         bindings[cell] = [
             node.bind_property("label", name, "label", flags),
@@ -315,6 +353,8 @@ def _origin_factory() -> Gtk.SignalListItemFactory:
     def unbind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         for binding in bindings.pop(cell, []):
             binding.unbind()
+        if (content := cell.get_child()) is not None:
+            bound.pop(content, None)
 
     factory.connect("setup", setup)
     factory.connect("bind", bind)
@@ -340,7 +380,10 @@ class FlowBrowser(Gtk.Box):
         on_selection: Callable[[], None],
         set_engine_filter: Callable[[str], None],
         empty_state: Gtk.Widget | None = None,
+        flow_menu: Gio.MenuModel | None = None,
+        origin_menu: Gio.MenuModel | None = None,
     ) -> None:
+        """`flow_menu` e `origin_menu` são o que o clique direito abre na lista e nas origens."""
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.items: dict[str, RowItem] = {}
         self.has_focus_rules = False
@@ -384,6 +427,8 @@ class FlowBrowser(Gtk.Box):
             max_sidebar_width=220,
             sidebar_width_fraction=0.25,
         )
+        self.flow_popover = self._context_popover(self.list, flow_menu)
+        self.origin_popover = self._context_popover(self.tree, origin_menu)
         self.sidebar_button = Gtk.ToggleButton(
             icon_name="sidebar-show-symbolic", tooltip_text="Mostrar ou esconder as origens"
         )
@@ -425,7 +470,7 @@ class FlowBrowser(Gtk.Box):
         self.tree_selection.connect("notify::selected-item", lambda *_: self._on_origin_changed())
         self.tree = Gtk.ListView(
             model=self.tree_selection,
-            factory=_origin_factory(),
+            factory=_origin_factory(self._on_origin_menu),
             css_classes=["navigation-sidebar", "alf-origins"],
         )
         everything = Gtk.Box(spacing=6)
@@ -451,7 +496,7 @@ class FlowBrowser(Gtk.Box):
         self.store = Gio.ListStore(item_type=RowItem)
         self.list = Gtk.ColumnView(css_classes=["data-table", "alf-flows"])
         for title, prop, sort_key, width, kind in COLUMNS:
-            self.list.append_column(_column(title, prop, sort_key, width, kind))
+            self.list.append_column(_column(title, prop, sort_key, width, kind, self._on_row_menu))
         self.selection = Gtk.MultiSelection(
             model=Gtk.SortListModel(
                 model=Gtk.FilterListModel(model=self.store, filter=self.filter),
@@ -490,7 +535,9 @@ class FlowBrowser(Gtk.Box):
             self.list.append_column(
                 Gtk.ColumnViewColumn(
                     title=name,
-                    factory=bound_label_factory("extra", extra_index=index),
+                    factory=bound_label_factory(
+                        "extra", extra_index=index, on_menu=self._on_row_menu
+                    ),
                     resizable=True,
                 )
             )
@@ -779,6 +826,71 @@ class FlowBrowser(Gtk.Box):
 
     def _clear_origin(self) -> None:
         self.tree_selection.set_selected(Gtk.INVALID_LIST_POSITION)
+
+    # --- menu de contexto ---------------------------------------------------
+
+    def _context_popover(
+        self, parent: Gtk.Widget, menu: Gio.MenuModel | None
+    ) -> Gtk.PopoverMenu | None:
+        if menu is None:
+            return None
+        popover = Gtk.PopoverMenu(menu_model=menu, has_arrow=False, halign=Gtk.Align.START)
+        popover.set_parent(parent)
+        parent.connect("destroy", lambda _parent: popover.unparent())
+        return popover
+
+    @staticmethod
+    def _popup(popover: Gtk.PopoverMenu | None, widget: Gtk.Widget, x: float, y: float) -> None:
+        """Abre o menu no ponto do clique (dado dentro de `widget`)."""
+        parent = popover.get_parent() if popover else None
+        if popover is None or parent is None:
+            return
+        point = widget.translate_coordinates(parent, x, y)
+        place = Gdk.Rectangle()
+        place.x, place.y = (int(value) for value in point[-2:]) if point else (0, 0)
+        place.width = place.height = 1
+        popover.set_pointing_to(place)
+        popover.popup()
+
+    def _on_row_menu(self, item: GObject.Object, widget: Gtk.Widget, x: float, y: float) -> None:
+        """Clique direito numa requisição: ela passa a ser a selecionada, como no Charles
+        (a não ser que já faça parte da seleção, para as ações em lote)."""
+        for position in range(self.selection.get_n_items()):
+            if self.selection.get_item(position) is item:
+                if not self.selection.is_selected(position):
+                    self.selection.select_item(position, True)
+                self._popup(self.flow_popover, widget, x, y)
+                return
+
+    def _on_origin_menu(self, node: GObject.Object, widget: Gtk.Widget, x: float, y: float) -> None:
+        """Clique direito numa origem: o menu age sobre ela, não sobre uma requisição."""
+        position = self._tree_position(node) if isinstance(node, Node) else None
+        if position is None:
+            return
+        self.selection.unselect_all()
+        self.tree_selection.set_selected(position)
+        self._popup(self.origin_popover, widget, x, y)
+
+    def origin_url(self, node: Node) -> str:
+        """A URL de uma origem: o host e, numa pasta, o caminho com "/*" (tudo embaixo dela).
+
+        "" para o grupo "Outros hosts", que não é um host só.
+        """
+        names: list[str] = []
+        current: Node | None = node
+        while current is not None and current.parent is not None:
+            if (
+                current.parent is self._root
+                and current.name == OTHER_HOSTS
+                and self.has_focus_rules
+            ):
+                break
+            names.append(current.name)
+            current = current.parent
+        if not names:
+            return ""
+        host, *folders = reversed(names)
+        return f"{host}/{'/'.join(folders)}/*" if folders else host
 
     def reveal_origin(self) -> None:
         """Escolhe na barra lateral a pasta da requisição atual, abrindo as de cima."""
