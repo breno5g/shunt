@@ -37,6 +37,7 @@ Atalho no menu de aplicativos (opcional):
 ```bash
 ln -s "$PWD/bin/alfandega" ~/.local/bin/alfandega
 cp packaging/alfandega.desktop ~/.local/share/applications/
+cp -r alfandega/ui/icons/hicolor ~/.local/share/icons/   # o ícone do app (colorido e simbólico)
 ```
 
 ## Sessões de outras ferramentas
@@ -81,6 +82,7 @@ bin/alfandega --config outra.json --throttling sessao.har
 | `alfandega/proxy` | mitmproxy | motor, ferramentas (Rewrite, Map, Throttle…), formatos de sessão |
 | `alfandega/ui` | GTK4/libadwaita | janela, árvore/lista, painel de detalhes, formulários |
 | `alfandega/observability.py` | biblioteca padrão | log em arquivo, erros não tratados, operações lentas |
+| `design/guide.py` | GTK4/libadwaita | guia de design: fundações e componentes (brief em `DESIGN.md`) |
 
 Configuração: `~/.config/alfandega/config.json` (só o dono lê: guarda senhas de proxy e
 de certificados). Log: `~/.local/state/alfandega/alfandega.log`

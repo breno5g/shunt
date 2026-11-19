@@ -1,0 +1,90 @@
+# DESIGN.md · Alfândega
+
+> Se este arquivo e o código discordarem, o código vale até a pessoa decidir. Anote o conflito em Perguntas em aberto.
+
+## Produto
+Proxy de depuração HTTP/HTTPS para Linux, sobre o mitmproxy, cobrindo o fluxo do Charles: gravar,
+inspecionar, pausar, editar e reenviar. Usado no desktop, com teclado e mouse, em janela GTK4/libadwaita.
+Tela mais usada: a janela principal, com a lista/árvore de requisições e o painel de detalhes.
+Trabalho dela: achar uma requisição no meio de centenas e entender o que foi e voltou.
+
+## Público e voz
+Desenvolvedores que já conhecem HTTP e, muitas vezes, o Charles. Português (Brasil).
+Texto direto e técnico, sem enfeite, no tom do README: "Limpar a sessão", "Liberar este endereço".
+Termos de protocolo ficam como são (header, status, body não são traduzidos à força onde o código já usa o original).
+
+## Clima
+Palavras: calmo, nativo, com identidade própria.
+Nunca como: o Charles ou um app Java antigo (cinza, ícones coloridos miúdos, barra lotada); um dashboard
+SaaS genérico (cartões com sombra, gradientes, números grandes); um tema hacker/neon; um app Electron que
+ignora o sistema (barra de título, fontes e controles próprios).
+
+## Marca
+Nada definido antes deste brief. O que existe no código: sete cores de marcação de linha
+(`alfandega/ui/app.py`, `HIGHLIGHT_HEX`) e as cores do gráfico de tempo (`alfandega/ui/chart.py`);
+o ícone do app é um genérico do sistema (`network-workgroup-symbolic`).
+Sistema de design: `alfandega/ui/style.css` (tokens e classes) sobre o libadwaita, que é a base.
+O guia, desenhado com os widgets do próprio app, abre com `.venv/bin/python design/guide.py`.
+As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python design/screens.py`.
+- Cor de destaque: uma só, verde-petróleo `#1a7a72`, nos dois temas. Vale dentro do app mesmo que o usuário tenha outra cor de destaque no sistema.
+- Ícone do app: um carimbo de inspeção, com o corpo no verde-petróleo da marca e a marca que ele deixa embaixo. Colorido (128 px, estilo GNOME) e simbólico, em `alfandega/ui/icons/hicolor/`, com o nome `io.github.alfandega`.
+- Fontes: as do sistema, nas classes do libadwaita. Mono só para o que veio do fio (detalhe, editores, comandos); a lista usa a fonte da interface.
+- Tema de alfândega (inspeção, liberado/retido): aparece no ícone e em detalhes, não em áreas grandes (assumido quanto à dose).
+
+## Referências
+- Proxyman — pegar: status e método em pílulas legíveis de relance; barra lateral de origens (app/domínio); detalhe em abas claras (requisição/resposta, Header/Body/Query); lista limpa, com poucas colunas por padrão e host separado do caminho. Evitar: cara de macOS; barra de ferramentas cheia; muitas cores competindo na lista.
+- Apps do GNOME Circle (Fractal, Apostrophe, Builder) — pegar: uma única cor de destaque própria; ícone de app no padrão GNOME; estados vazios cuidados; widgets padrão do libadwaita sem invenção. Evitar: espaço demais (poucas requisições por tela); funções frequentes escondidas em menus; simplicidade de app de uma tela só.
+- HTTP Toolkit — pegar: faixa fina de cor por tipo/situação na borda da linha; identidade reconhecível de relance; explicações curtas embutidas (cabeçalho, código de status). Evitar: cara de app web/Electron; cor de marca saturada em áreas grandes; cartões grandes com muito preenchimento.
+
+## Restrições
+- Plataforma: Linux, GNOME/Wayland, GTK4 + libadwaita. Só desktop. Os tokens pedem GTK 4.16 / libadwaita 1.6 (variáveis CSS e color-mix); só testado em 4.22 / 1.9.
+- Claro e escuro, seguindo o sistema.
+- Um conjunto de ícones: os simbólicos do Adwaita. Ícone novo só no mesmo estilo.
+- Só widgets do libadwaita/GTK. Estilo próprio entra por CSS do GTK, nunca por widget reinventado.
+- Densidade: mais linhas por tela do que um app GNOME típico, sem voltar à barra lotada. Ações de uso frequente ficam visíveis.
+- Cor carrega significado e é escassa: só o que foge do esperado ganha cor (pausado, 4xx, 5xx, erro). Método HTTP e respostas 1xx–3xx ficam neutros.
+- Espaço na base 6 do GNOME: 3, 6, 12, 18, 24, 36 px.
+- Alto contraste e "reduzir animações" do sistema são respeitados; contraste AA (assumido).
+- Movimento: só as transições padrão do libadwaita (assumido).
+- Sem ícone de bandeja; o estado fica nos botões do topo (já decidido no README).
+
+## Registro de decisões
+- 2026-11-18 — O design é feito direto no GTK: tokens em CSS do GTK, telas no próprio app, revisão por captura da janela real — nenhum adaptador do craft reproduz o libadwaita, e um mockup em HTML ou Figma teria de ser reimplementado. Os verbos do craft são mapeados à mão para o GTK.
+- 2026-11-18 — Uma única cor de destaque própria; o resto neutro — pedido "calmo", e "muitas cores" e "marca gritante" estão na lista do que evitar.
+- 2026-11-18 — Identidade por cor, ícone e detalhes, não por controles próprios — "nativo" e "nunca um app Electron fora do sistema".
+- 2026-11-18 — Fundações aprovadas: o libadwaita é o guia de base e é usado pelos nomes dele; só o que é nosso vira token `--alf-*` — duas camadas de nomes para a mesma coisa derivam uma da outra.
+- 2026-11-18 — A cor do app vence a cor de destaque do sistema, e os tokens ficam em `window > *` — no GTK `:root` é a própria janela, e o `gtk.css` do usuário (o do Manjaro define maia) redefine o destaque ali com prioridade maior que a do app.
+- 2026-11-18 — Numa linha a cor tem três lugares e três donos: fundo = marcação manual; faixa na borda = pausada ou conexão falhou; pílula = o que o servidor respondeu — assim os três sinais convivem sem um esconder o outro. A faixa indica situação, não tipo de conteúdo: tipo pediria muitas cores.
+- 2026-11-18 — A seleção das listas de requisição usa `--accent-color` em vez do padrão do libadwaita — com o padrão, a linha selecionada quase sumia no tema escuro. É a única sobrescrita de um estado do libadwaita.
+- 2026-11-18 — A marcação e a faixa da linha são pintadas pelo conteúdo de cada célula, esticado até as bordas pelo CSS, e não pelo widget da linha — o GTK não entrega a linha ao factory, e alcançá-la pelo Python derrubava o app ao fechar uma sessão. A marcação é translúcida e se soma à seleção em vez de ser apagada por ela.
+- 2026-11-18 — Diálogos em três larguras, 520 / 760 / 1000 px; o editor AMF passou de 900 para 1000.
+- 2026-11-18 — Componentes prontos: pílula de status, linha de requisição, cores do gráfico de tempo. O índice fica na última seção do guia.
+- 2026-11-18 — Navegador: a árvore de hosts e pastas virou uma barra lateral fixa ao lado da lista (opção A de três), no lugar das visões Estrutura e Sequência alternadas — é a única em que a origem e a ordem de chegada ficam visíveis juntas. A faixa sobe pelas pastas; com uma origem escolhida a coluna Host some.
+- 2026-11-18 — Sem nada selecionado, o detalhe resume o que a lista mostra (origem ou sessão), em vez de um aviso "selecione uma requisição" — assim a aba Gráfico continua acessível e o espaço informa.
+- 2026-11-18 — Detalhe em duas linhas: título da requisição com Reenviar, e abas compactas embaixo; os botões de uma requisição pausada ficam numa barra própria no rodapé do detalhe — numa linha só, as sete abas e os quatro botões pediam 970 px e cortavam o painel.
+- 2026-11-18 — A aba WebSocket só aparece quando há mensagens.
+- 2026-11-18 — Lista com menos colunas por padrão (Início e Notas escondidas), larguras iniciais fixas nas colunas curtas, tipo mostrado só pelo subtipo ("json") e host sem "https://" — para o Caminho receber a largura que sobra.
+- 2026-11-18 — Limpar a sessão pede confirmação só quando há requisição pausada ou nota; sem desfazer — desfazer exigiria guardar no motor os flows removidos.
+- 2026-11-18 — A lista acompanha o fim enquanto você está no fim dela; rolou para cima, para de seguir.
+- 2026-11-18 — Contador "N pausadas" no cabeçalho, que leva à requisição que espera por você.
+- 2026-11-18 — Rodapé: a linha de status só aparece quando há um problema; o caminho da CA saiu de lá (está no estado vazio e no menu).
+- 2026-11-18 — Status HTTP vem com uma frase de explicação na Visão geral ("404 Not Found — o servidor não achou o recurso").
+- 2026-11-18 — Três ajustes sobre peças do libadwaita, todos por densidade ou largura: seleção das listas, abas do detalhe sem largura mínima, linhas da barra de origens com 28 px.
+- 2026-11-18 — Passe de refino para a janela não parecer um app simples: a Visão geral virou ficha de propriedades em vez de texto monoespaçado; as abas do detalhe ficaram planas (só a aberta tem fundo); os alternadores de ferramenta são planos quando desligados e na cor da marca quando ligados, para o estado ser lido de relance; a barra de abas de sessão some quando há uma sessão só; a busca ganhou um texto curto, com a sintaxe na dica.
+- 2026-11-18 — O breakpoint por filtro saiu do rodapé e foi para um popover na seta ao lado do botão Breakpoints; a seta fica na cor da marca enquanto há um filtro valendo. O rodapé agora só existe quando há um problema a mostrar — uma caixa de texto de ponta a ponta no pé da janela era o que mais lembrava app antigo.
+- 2026-11-18 — Diálogos: os formulários gerados das configurações passaram a usar as linhas de preferência do libadwaita (lista em caixa com interruptor, campo, número e seletor; listas editáveis com "Adicionar" no título do grupo). O exemplo de cada campo aparece enquanto ele está vazio; campos de senha ficam mascarados. Perfis ganhou grupos, estado vazio e avisos por toast.
+- 2026-11-18 — O erro de um diálogo aparece no topo, logo abaixo do título, e a barra de páginas das Configurações rola — no pé, a mensagem ficava fora da área visível quando o diálogo era mais alto que a janela.
+- 2026-11-18 — Diálogos só de leitura (log, conexões, endereços, comparação) não têm mais um botão "Fechar" em destaque: fecham pelo X ou por Esc.
+- 2026-11-18 — Ícone do app: carimbo, escolhido entre três conceitos (carimbo, cancela, documento selado) — é o que continua legível a 16 px e o único que não parece o de outra categoria de app (a cancela vira pontinhos em tamanho pequeno; o documento selado lê como "arquivo verificado"). O simbólico aparece no estado vazio da primeira abertura.
+
+## Perguntas em aberto
+- Até onde vai o tema de alfândega nos textos: os rótulos seguem técnicos, ou "liberado/retido" entra em algum lugar? (assumido: seguem técnicos)
+- Limite de gravação: quando as requisições mais antigas são descartadas, a lista não avisa. O motor não distingue esse corte de uma remoção comum.
+- Controle remoto: uma sessão limpa por fora não gera aviso na janela (decidido: toast só para o que destrói). Falta o motor dizer quem pediu.
+- Cliente que desiste de uma requisição pausada: o motor avisa? Não investigado.
+- No tamanho mínimo da janela (900 × 560) a lista ganha rolagem horizontal e as abas do detalhe ficam cortadas (rolam). Vale esconder colunas automaticamente?
+- Explicação embutida de cabeçalhos (só a de status foi feita).
+- Corpo que não dá para exibir (binário, grande demais): não revisado nesta rodada.
+- No gráfico de tempo, 4xx conta como falha (vermelho); na pílula é aviso. Qual vale?
+- Tela de exportação do gráfico usa fundo branco fixo (`chart.py`): continua assim?
+- Suportar libadwaita abaixo de 1.6 (Ubuntu 24.04 LTS)? Hoje não: as variáveis CSS não existem lá.
