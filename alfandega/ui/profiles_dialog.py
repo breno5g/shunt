@@ -22,16 +22,26 @@ def open_profiles(
     apply: Callable[[Settings], str | None],
 ) -> None:
     """`current` lê as configurações em uso; `apply` aplica um perfil e devolve o erro ou None."""
-    dialog = Adw.Dialog(title="Perfis", content_width=520, content_height=460)
-    rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
-    message = Gtk.Label(xalign=0, wrap=True)
-    name_entry = Gtk.Entry(placeholder_text="Nome do perfil", hexpand=True)
+    dialog = Adw.Dialog(title="Perfis", content_width=520, content_height=520)
+    toasts = Adw.ToastOverlay()
+    name_row = Adw.EntryRow(title="Nome do perfil")
+    saved = Adw.PreferencesGroup(title="Perfis salvos")
+    rows: list[Adw.ActionRow] = []
+    empty = Adw.StatusPage(
+        icon_name="document-save-symbolic",
+        title="Nenhum perfil salvo",
+        description="Dê um nome às configurações atuais para voltar a elas depois.",
+        css_classes=["compact"],
+        vexpand=True,
+    )
 
     def attempt(action: Callable[[], str | None]) -> None:
         try:
-            message.set_label(action() or "")
+            message = action()
         except (ValueError, OSError) as error:
-            message.set_label(str(error))
+            message = str(error)
+        if message:
+            toasts.add_toast(Adw.Toast(title=message))
         render()
 
     def load(name: str) -> str | None:
@@ -42,38 +52,53 @@ def open_profiles(
         return f"Perfil {name!r} excluído."
 
     def save() -> str | None:
-        name = name_entry.get_text()
+        name = name_row.get_text()
         profiles.save(directory, name, current())
+        name_row.set_text("")
         return f"Configurações atuais salvas em {name.strip()!r}."
 
     def render() -> None:
-        rows.remove_all()
+        for row in rows:
+            saved.remove(row)
+        rows.clear()
         for name in profiles.names(directory):
-            row = Gtk.Box(spacing=6, margin_top=4, margin_bottom=4, margin_start=8, margin_end=8)
-            row.append(Gtk.Label(label=name, xalign=0, hexpand=True))
-            for label, handler in (("Aplicar", load), ("Excluir", delete)):
-                button = Gtk.Button(label=label)
-                button.connect("clicked", lambda _b, h=handler, n=name: attempt(lambda: h(n)))
-                row.append(button)
+            row = Adw.ActionRow(title=name, use_markup=False)
+            use = Gtk.Button(label="Aplicar", valign=Gtk.Align.CENTER)
+            use.connect("clicked", lambda _b, n=name: attempt(lambda: load(n)))
+            remove = Gtk.Button(
+                icon_name="user-trash-symbolic",
+                tooltip_text="Excluir",
+                valign=Gtk.Align.CENTER,
+                css_classes=["flat"],
+            )
+            remove.connect("clicked", lambda _b, n=name: attempt(lambda: delete(n)))
+            row.add_suffix(use)
+            row.add_suffix(remove)
+            saved.add(row)
             rows.append(row)
-        rows.set_visible(bool(profiles.names(directory)))
+        saved.set_visible(bool(rows))
+        empty.set_visible(not rows)
 
-    save_button = Gtk.Button(label="Salvar atual", css_classes=["suggested-action"])
+    save_button = Gtk.Button(
+        label="Salvar", valign=Gtk.Align.CENTER, css_classes=["suggested-action"]
+    )
     save_button.connect("clicked", lambda _b: attempt(save))
-    save_row = Gtk.Box(spacing=6)
-    save_row.append(name_entry)
-    save_row.append(save_button)
+    name_row.connect("entry-activated", lambda _row: attempt(save))
+    name_row.add_suffix(save_button)
+    current_group = Adw.PreferencesGroup(title="Salvar as configurações atuais")
+    current_group.add(name_row)
     content = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=12,
-        margin_top=12,
-        margin_bottom=12,
-        margin_start=12,
-        margin_end=12,
+        spacing=18,
+        margin_top=18,
+        margin_bottom=18,
+        margin_start=18,
+        margin_end=18,
     )
-    for widget in (save_row, Gtk.ScrolledWindow(child=rows, vexpand=True), message):
+    for widget in (current_group, saved, empty):
         content.append(widget)
-    layout = Adw.ToolbarView(content=content)
+    toasts.set_child(Gtk.ScrolledWindow(child=content, vexpand=True))
+    layout = Adw.ToolbarView(content=toasts)
     layout.add_top_bar(Adw.HeaderBar())
     dialog.set_child(layout)
     render()

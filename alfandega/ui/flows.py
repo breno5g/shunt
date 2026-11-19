@@ -1,4 +1,4 @@
-"""Navegador de requisições: visão Estrutura (árvore host › pastas) e Sequência (lista)."""
+"""Navegador de requisições: a barra de origens (host › pastas) e a lista em ordem de chegada."""
 
 from __future__ import annotations
 
@@ -9,12 +9,35 @@ from typing import Any
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, GObject, Gtk, Pango  # noqa: E402
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from ..proxy.engine import FlowRow  # noqa: E402
 
-SEARCH_HINT = "Filtrar por método, URL, status, tipo ou nota — ou ~b texto (corpo), ~h cabeçalho"
+SEARCH_PLACEHOLDER = "Filtrar requisições"
+SEARCH_HINT = "Por método, URL, status, tipo ou nota — ou ~b texto (corpo), ~h cabeçalho"
 OTHER_HOSTS = "Outros hosts"
+ALL_ORIGINS = "Todas as origens"
+EMPTY_TITLE = "Nenhuma requisição ainda"
+
+
+def tone_of(row: FlowRow) -> str:
+    """Tom da pílula de status: só o que foge do esperado ganha cor (ver style.css)."""
+    if row.intercepted:
+        return "attention"
+    if row.status == "erro" or row.status.startswith("5"):
+        return "error"
+    return "warning" if row.status.startswith("4") else ""
+
+
+def row_classes(row: FlowRow) -> list[str]:
+    """Classes da linha: a marcação manual e a faixa de quem precisa de atenção."""
+    classes = [f"alf-mark-{row.color}"] if row.color else []
+    if row.intercepted:
+        classes.append("alf-row-attention")
+    elif row.status == "erro":
+        classes.append("alf-row-error")
+    return classes
 
 
 class RowItem(GObject.Object):
@@ -31,6 +54,7 @@ class RowItem(GObject.Object):
     notes = GObject.Property(type=str)
     extra = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
     css_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
+    pill_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
 
     def __init__(self, row: FlowRow) -> None:
         super().__init__()
@@ -39,16 +63,18 @@ class RowItem(GObject.Object):
     def update(self, row: FlowRow) -> None:
         self.row = row
         self.method = row.method
-        self.status = "⏸ pausado" if row.intercepted else row.status
-        self.host = row.host
+        self.status = "pausado" if row.intercepted else row.status or "…"
+        self.host = row.host.removeprefix("https://")  # https é o esperado; só o http aparece
         self.path = row.path
-        self.content_type = row.content_type.partition(";")[0]
+        # Só o subtipo ("json", "png"): cabe na coluna; o tipo inteiro está na Visão geral.
+        self.content_type = row.content_type.partition(";")[0].rpartition("/")[2].strip()
         self.size = GLib.format_size(row.size) if row.size else ""
         self.time = "" if row.duration_ms is None else f"{row.duration_ms} ms"
         self.started = datetime.fromtimestamp(row.started).strftime("%H:%M:%S.%f")[:-3]
         self.notes = row.notes.replace("\n", " ")
         self.extra = list(row.extra)
-        self.css_classes = [f"hl-{row.color}"] if row.color else []
+        self.css_classes = row_classes(row)
+        self.pill_classes = ["alf-pill", tone] if (tone := tone_of(row)) else ["alf-pill"]
 
     def searchable(self) -> str:
         row = self.row
@@ -58,9 +84,15 @@ class RowItem(GObject.Object):
 
 
 class Node(GObject.Object):
-    """Nó da árvore: host ou pasta (tem filhos) ou requisição (tem `item`)."""
+    """Nó da árvore de origens: host ou pasta (tem filhos) ou requisição (tem `item`).
+
+    Só hosts e pastas aparecem na barra lateral; as requisições ficam na lista. Cada pasta
+    sabe quantas requisições tem embaixo de si e se alguma está pausada ou falhou.
+    """
 
     label = GObject.Property(type=str)
+    count = GObject.Property(type=str)
+    terminal = GObject.Property(type=bool, default=True)
     css_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
 
     def __init__(self, name: str, parent: Node | None = None, item: RowItem | None = None) -> None:
@@ -70,14 +102,24 @@ class Node(GObject.Object):
         self.item = item
         self.children: Gio.ListStore | None = None if item else Gio.ListStore(item_type=Node)
         self.folders: dict[str, Node] = {}
-        self.refresh()
+        self.total = self.paused = self.failed = 0
+        self.tallied: tuple[int, int] = (0, 0)
+        """Numa requisição: o que ela já somou às pastas acima (pausada, falhou)."""
+        self.label = name.removeprefix("https://")  # https é o esperado; só o http aparece
 
-    def refresh(self) -> None:
-        if self.item is None:
-            self.label = self.name
-            return
-        self.label = f"{self.name}    {self.item.status}".rstrip()
-        self.css_classes = self.item.css_classes
+    def tally(self, total: int, paused: int, failed: int) -> None:
+        """Soma à contagem deste nó e dos de cima, e atualiza o que a barra lateral mostra."""
+        node: Node | None = self
+        while node is not None:
+            node.total += total
+            node.paused += paused
+            node.failed += failed
+            node.count = str(node.total)
+            # Pausada pede você agora; falha só informa. Uma faixa por linha: vale a primeira.
+            node.css_classes = (
+                ["alf-row-attention"] if node.paused else ["alf-row-error"] if node.failed else []
+            )
+            node = node.parent
 
     def child_nodes(self) -> list[Node]:
         store = self.children
@@ -95,6 +137,7 @@ class Node(GObject.Object):
             self.folders[name] = Node(name, parent=self)
             assert self.children is not None
             self.children.append(self.folders[name])
+            self.terminal = False
         return self.folders[name]
 
 
@@ -102,7 +145,7 @@ def summary_of(node: Node) -> str:
     rows = [item.row for item in node.leaves()]
     finished = [row for row in rows if row.duration_ms is not None]
     lines = [
-        ("Nó", node.name),
+        ("Origem", node.label or ALL_ORIGINS),
         ("Requisições", str(len(rows))),
         ("Concluídas", str(len(finished))),
         ("Com erro", str(sum(row.status == "erro" for row in rows))),
@@ -116,43 +159,83 @@ def summary_of(node: Node) -> str:
     return "\n".join(f"{label:<15}{value}" for label, value in lines)
 
 
+LABEL_KINDS: dict[str, dict[str, Any]] = {
+    "": {},
+    "pill": {"halign": Gtk.Align.START, "ellipsize": Pango.EllipsizeMode.NONE},
+    "number": {"xalign": 1, "css_classes": ["numeric"]},
+    "dim": {"css_classes": ["dim-label"], "hexpand": True},
+}
+# Rótulos que não podem levar o fundo da linha: a pílula não estica, e o secundário é
+# esmaecido por opacidade, que apagaria o fundo junto. Uma caixa em volta leva as classes.
+BOXED_KINDS = ("pill", "dim")
+
+
 def bound_label_factory(
-    prop: str, expander: bool = False, extra_index: int | None = None, classes: bool = True
+    prop: str,
+    expander: bool = False,
+    extra_index: int | None = None,
+    classes: bool = True,
+    kind: str = "",
 ) -> Gtk.SignalListItemFactory:
     """Células cujo texto e destaque acompanham as propriedades do item.
 
     Serve para listas e para árvores (itens Gtk.TreeListRow); `expander` põe a seta de
     abrir/fechar na célula. Com `extra_index`, o texto é aquela posição da propriedade
     `extra` (colunas de cabeçalho). `classes=False` para itens sem a propriedade css_classes.
+    `kind` escolhe o rótulo: "pill" (pílula de status), "number" (alinhado à direita) ou
+    "dim" (secundário).
+
+    A marcação e a faixa da linha vão no conteúdo de cada célula, que o style.css estica
+    até as bordas: o GTK não entrega a linha ao factory, e alcançá-la por get_parent()
+    derruba o app quando a lista é destruída (ao fechar uma sessão).
     """
+    own_classes: list[str] = LABEL_KINDS[kind].get("css_classes", [])
 
     def nth_extra(_binding: GObject.Binding, values: list[str]) -> str:
         return values[extra_index] if extra_index is not None and extra_index < len(values) else ""
+
+    def with_own_classes(_binding: GObject.Binding, row_classes: list[str] | None) -> list[str]:
+        return [*own_classes, *(row_classes or ())]
 
     factory = Gtk.SignalListItemFactory()
     bindings: dict[Gtk.ListItem, list[GObject.Binding]] = {}
 
     def setup(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
-        label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
-        cell.set_child(Gtk.TreeExpander(child=label) if expander else label)
+        label = Gtk.Label(**{"xalign": 0, "ellipsize": Pango.EllipsizeMode.END} | LABEL_KINDS[kind])
+        if expander:
+            cell.set_child(Gtk.TreeExpander(child=label))
+        elif kind in BOXED_KINDS:
+            box = Gtk.Box()
+            box.append(label)
+            cell.set_child(box)
+        else:
+            cell.set_child(label)
 
     def bind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
-        child, item = cell.get_child(), cell.get_item()
+        content, item = cell.get_child(), cell.get_item()
+        label = content
         if isinstance(item, Gtk.TreeListRow):
-            if isinstance(child, Gtk.TreeExpander):
-                child.set_list_row(item)
-                child = child.get_child()
+            if isinstance(content, Gtk.TreeExpander):
+                content.set_list_row(item)
+                label = content.get_child()
             item = item.get_item()
-        if child is None or item is None:
+        elif isinstance(content, Gtk.Box):
+            label = content.get_first_child()
+        if content is None or label is None or item is None:
             return
         flags = GObject.BindingFlags.SYNC_CREATE
         bindings[cell] = [
-            item.bind_property(prop, child, "label", flags)
+            item.bind_property(prop, label, "label", flags)
             if extra_index is None
-            else item.bind_property("extra", child, "label", flags, nth_extra)
+            else item.bind_property("extra", label, "label", flags, nth_extra)
         ]
+        if kind == "pill":
+            bindings[cell].append(item.bind_property("pill_classes", label, "css-classes", flags))
         if classes:
-            bindings[cell].append(item.bind_property("css_classes", child, "css-classes", flags))
+            transform = with_own_classes if content is label else None
+            bindings[cell].append(
+                item.bind_property("css_classes", content, "css-classes", flags, transform)
+            )
 
     def unbind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
         for binding in bindings.pop(cell, []):
@@ -165,7 +248,7 @@ def bound_label_factory(
 
 
 def _column(
-    title: str, prop: str, sort_key: Callable[[FlowRow], Any], expand: bool
+    title: str, prop: str, sort_key: Callable[[FlowRow], Any], width: int, kind: str
 ) -> Gtk.ColumnViewColumn:
     def compare(first: object, second: object, _data: object = None) -> int:
         assert isinstance(first, RowItem) and isinstance(second, RowItem)
@@ -174,35 +257,89 @@ def _column(
 
     return Gtk.ColumnViewColumn(
         title=title,
-        factory=bound_label_factory(prop),
+        factory=bound_label_factory(prop, kind=kind),
         sorter=Gtk.CustomSorter.new(compare),
-        expand=expand,
+        expand=width == EXPAND,
+        fixed_width=width if width > 0 else -1,
         resizable=True,
     )
 
 
-COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], bool], ...] = (
-    ("Método", "method", lambda row: row.method, False),
-    ("Status", "status", lambda row: row.status, False),
-    ("Host", "host", lambda row: row.host, False),
-    ("Caminho", "path", lambda row: row.path, True),
-    ("Tipo", "content_type", lambda row: row.content_type, False),
-    ("Tamanho", "size", lambda row: row.size, False),
-    ("Tempo", "time", lambda row: row.duration_ms or 0, False),
-    ("Início", "started", lambda row: row.started, False),
-    ("Notas", "notes", lambda row: row.notes, False),
+# As colunas curtas têm largura inicial fixa (o usuário ainda pode arrastar) para o que
+# sobra ir todo para o Caminho, em vez de ser repartido e truncar tudo um pouco.
+EXPAND, NATURAL = -1, 0
+# título, propriedade do RowItem, chave de ordenação, largura, tipo de rótulo (LABEL_KINDS)
+COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], int, str], ...] = (
+    ("Método", "method", lambda row: row.method, 68, ""),
+    ("Status", "status", lambda row: row.status, NATURAL, "pill"),
+    ("Host", "host", lambda row: row.host, 150, ""),
+    ("Caminho", "path", lambda row: row.path, EXPAND, ""),
+    ("Tipo", "content_type", lambda row: row.content_type, 92, "dim"),
+    ("Tamanho", "size", lambda row: row.size, 84, "number"),
+    ("Tempo", "time", lambda row: row.duration_ms or 0, 76, "number"),
+    ("Início", "started", lambda row: row.started, 104, "number"),
+    ("Notas", "notes", lambda row: row.notes, 180, ""),
 )
 
 
-class FlowBrowser(Gtk.Box):
-    """As duas visões da sessão, com filtro em comum.
+def _origin_factory() -> Gtk.SignalListItemFactory:
+    """Linha da barra de origens: nome, contagem e a faixa de quem precisa de atenção."""
+    factory = Gtk.SignalListItemFactory()
+    bindings: dict[Gtk.ListItem, list[GObject.Binding]] = {}
 
-    `on_selection` é chamado quando a seleção muda; `set_engine_filter` recebe a
-    expressão "~..." para o motor avaliar (levanta ValueError se for inválida).
+    def setup(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
+        box = Gtk.Box(spacing=6)
+        box.append(Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
+        box.append(Gtk.Label(css_classes=["dim-label", "numeric"]))
+        cell.set_child(Gtk.TreeExpander(child=box))
+
+    def bind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
+        expander, tree_row = cell.get_child(), cell.get_item()
+        if not isinstance(expander, Gtk.TreeExpander) or not isinstance(tree_row, Gtk.TreeListRow):
+            return
+        node, box = tree_row.get_item(), expander.get_child()
+        name = box.get_first_child() if box else None
+        count = name.get_next_sibling() if name else None
+        if node is None or name is None or count is None:
+            return
+        expander.set_list_row(tree_row)
+        flags = GObject.BindingFlags.SYNC_CREATE
+        bindings[cell] = [
+            node.bind_property("label", name, "label", flags),
+            node.bind_property("label", name, "tooltip-text", flags),
+            node.bind_property("count", count, "label", flags),
+            node.bind_property("terminal", expander, "hide-expander", flags),
+            node.bind_property("css_classes", expander, "css-classes", flags),
+        ]
+
+    def unbind(_factory: Gtk.SignalListItemFactory, cell: Gtk.ListItem) -> None:
+        for binding in bindings.pop(cell, []):
+            binding.unbind()
+
+    factory.connect("setup", setup)
+    factory.connect("bind", bind)
+    factory.connect("unbind", unbind)
+    return factory
+
+
+def _tally_of(row: FlowRow) -> tuple[int, int]:
+    return int(row.intercepted), int(row.status == "erro")
+
+
+class FlowBrowser(Gtk.Box):
+    """Navegador de uma sessão: a barra de origens (hosts e pastas) e a lista de requisições.
+
+    Escolher uma origem estreita a lista, que continua em ordem de chegada. `on_selection` é
+    chamado quando a seleção muda; `set_engine_filter` recebe a expressão "~..." para o motor
+    avaliar (levanta ValueError se for inválida). `empty_state` é o que aparece enquanto a
+    sessão não tem nenhuma requisição.
     """
 
     def __init__(
-        self, on_selection: Callable[[], None], set_engine_filter: Callable[[str], None]
+        self,
+        on_selection: Callable[[], None],
+        set_engine_filter: Callable[[str], None],
+        empty_state: Gtk.Widget | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.items: dict[str, RowItem] = {}
@@ -211,15 +348,27 @@ class FlowBrowser(Gtk.Box):
         self._set_engine_filter = set_engine_filter
         self._engine_filter = ""
         self._refilter_queued = False
+        self._follow_queued = False
+        self._tree_refilter_queued = False
+        self._hidden_columns: tuple[str, ...] = ()
         self._leaves: dict[str, Node] = {}
         self._root = Node("")
 
-        self.search = Gtk.SearchEntry(placeholder_text=SEARCH_HINT, hexpand=True)
+        self.search = Gtk.SearchEntry(
+            placeholder_text=SEARCH_PLACEHOLDER, tooltip_text=SEARCH_HINT, hexpand=True
+        )
         self.search.connect("search-changed", self._on_search_changed)
-        self.only_focused = Gtk.CheckButton(label="Só em foco")
+        self.only_focused = Gtk.ToggleButton(
+            label="Só em foco",
+            tooltip_text="Mostrar só os hosts em foco",
+            css_classes=["alf-tool"],
+        )
         self.only_focused.connect("toggled", lambda _b: self._queue_refilter())
-        self.sort_by_name = Gtk.CheckButton(
-            label="A–Z", tooltip_text="Ordenar a Estrutura por nome"
+        self.sort_by_name = Gtk.ToggleButton(
+            icon_name="view-sort-ascending-symbolic",
+            tooltip_text="Ordenar as origens por nome",
+            css_classes=["flat"],
+            valign=Gtk.Align.CENTER,
         )
         self.tree_sorter = Gtk.CustomSorter.new(self._compare_nodes)
         self.sort_by_name.connect(
@@ -228,49 +377,81 @@ class FlowBrowser(Gtk.Box):
         self.filter = Gtk.CustomFilter.new(self._row_passes)
         self.tree_filter = Gtk.CustomFilter.new(self._node_passes)
 
-        self.stack = Gtk.Stack()
-        self.stack.add_titled(self._build_structure(), "structure", "Estrutura")
-        self.stack.add_titled(self._build_sequence(), "sequence", "Sequência")
-        self.stack.connect("notify::visible-child", lambda *_: self._on_selection())
-        bar = Gtk.Box(spacing=6, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-        self.columns_button = Gtk.MenuButton(
-            icon_name="view-column-symbolic", tooltip_text="Colunas da Sequência"
+        self.split = Adw.OverlaySplitView(
+            sidebar=self._build_origins(),
+            content=self._build_sequence(),
+            min_sidebar_width=180,
+            max_sidebar_width=220,
+            sidebar_width_fraction=0.25,
         )
-        for widget in (
-            Gtk.StackSwitcher(stack=self.stack),
-            self.search,
-            self.only_focused,
-            self.sort_by_name,
-            self.columns_button,
-        ):
+        self.sidebar_button = Gtk.ToggleButton(
+            icon_name="sidebar-show-symbolic", tooltip_text="Mostrar ou esconder as origens"
+        )
+        self.split.bind_property(
+            "show-sidebar",
+            self.sidebar_button,
+            "active",
+            GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL,
+        )
+        self.columns_button = Gtk.MenuButton(
+            icon_name="view-column-symbolic", tooltip_text="Colunas da lista"
+        )
+        bar = Gtk.Box(spacing=6, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        for widget in (self.sidebar_button, self.search, self.only_focused, self.columns_button):
             bar.append(widget)
+
+        self.loading = Adw.StatusPage()
+        self.loading.set_paintable(Adw.SpinnerPaintable.new(self.loading))
+        self.pages = Gtk.Stack(vexpand=True)
+        self.empty_state = empty_state or Adw.StatusPage(title=EMPTY_TITLE)
+        self.pages.add_named(self.empty_state, "empty")
+        self.pages.add_named(self.loading, "loading")
+        self.pages.add_named(self.split, "split")
         self.append(bar)
-        self.append(self.stack)
+        self.append(self.pages)
+        self._is_loading = False
 
     # --- montagem -----------------------------------------------------------
 
-    def _build_structure(self) -> Gtk.Widget:
-        assert self._root.children is not None
-        self.tree_model = Gtk.TreeListModel.new(
-            self._children_model(self._root) or self._root.children,
-            False,
-            False,
-            self._children_model,
-        )
+    def _build_origins(self) -> Gtk.Widget:
+        # "is not None", e não "or": um modelo de lista vazio é falso em Python, e a raiz
+        # ficaria sem o filtro e sem a ordenação.
+        hosts = self._children_model(self._root)
+        assert hosts is not None
+        self.tree_model = Gtk.TreeListModel.new(hosts, False, False, self._children_model)
         self.tree_selection = Gtk.SingleSelection(
             model=self.tree_model, autoselect=False, can_unselect=True
         )
-        self.tree_selection.connect("notify::selected-item", lambda *_: self._on_selection())
+        self.tree_selection.connect("notify::selected-item", lambda *_: self._on_origin_changed())
         self.tree = Gtk.ListView(
-            model=self.tree_selection, factory=bound_label_factory("label", expander=True)
+            model=self.tree_selection,
+            factory=_origin_factory(),
+            css_classes=["navigation-sidebar", "alf-origins"],
         )
-        return Gtk.ScrolledWindow(child=self.tree, vexpand=True)
+        everything = Gtk.Box(spacing=6)
+        everything.append(Gtk.Label(label=ALL_ORIGINS, xalign=0, hexpand=True))
+        total = Gtk.Label(css_classes=["dim-label", "numeric"])
+        self._root.bind_property("count", total, "label", GObject.BindingFlags.SYNC_CREATE)
+        everything.append(total)
+        self.all_origins = Gtk.ListBox(css_classes=["navigation-sidebar"], hexpand=True)
+        self.all_origins.append(everything)
+        self.all_origins.select_row(self.all_origins.get_row_at_index(0))
+        self.all_origins.connect(
+            "row-selected", lambda _list, row: row is not None and self._clear_origin()
+        )
+        top = Gtk.Box(margin_end=6)
+        top.append(self.all_origins)
+        top.append(self.sort_by_name)
+        origins = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        origins.append(top)
+        origins.append(Gtk.ScrolledWindow(child=self.tree, vexpand=True))
+        return origins
 
     def _build_sequence(self) -> Gtk.Widget:
         self.store = Gio.ListStore(item_type=RowItem)
-        self.list = Gtk.ColumnView()
-        for title, prop, sort_key, expand in COLUMNS:
-            self.list.append_column(_column(title, prop, sort_key, expand))
+        self.list = Gtk.ColumnView(css_classes=["data-table", "alf-flows"])
+        for title, prop, sort_key, width, kind in COLUMNS:
+            self.list.append_column(_column(title, prop, sort_key, width, kind))
         self.selection = Gtk.MultiSelection(
             model=Gtk.SortListModel(
                 model=Gtk.FilterListModel(model=self.store, filter=self.filter),
@@ -278,8 +459,19 @@ class FlowBrowser(Gtk.Box):
             )
         )
         self.selection.connect("selection-changed", lambda *_: self._on_selection())
+        self.selection.connect("items-changed", lambda *_: self._show_page())
         self.list.set_model(self.selection)
-        return Gtk.ScrolledWindow(child=self.list, vexpand=True)
+        self._scroller = Gtk.ScrolledWindow(child=self.list, vexpand=True)
+
+        clear = Gtk.Button(label="Limpar filtro", halign=Gtk.Align.CENTER, css_classes=["pill"])
+        clear.connect("clicked", lambda _b: self.clear_filters())
+        self.no_match = Adw.StatusPage(
+            icon_name="edit-find-symbolic", child=clear, css_classes=["compact"]
+        )
+        self.results = Gtk.Stack()
+        self.results.add_named(self._scroller, "rows")
+        self.results.add_named(self.no_match, "no-match")
+        return self.results
 
     def set_columns(
         self,
@@ -288,6 +480,7 @@ class FlowBrowser(Gtk.Box):
         on_hidden_changed: Callable[[tuple[str, ...]], None],
     ) -> None:
         """Mostra/esconde colunas, recria as de cabeçalho e monta o seletor de colunas."""
+        self._hidden_columns = hidden
         columns = self.list.get_columns()
         for position in reversed(range(len(COLUMNS), columns.get_n_items())):
             extra_column = columns.get_item(position)
@@ -325,6 +518,7 @@ class FlowBrowser(Gtk.Box):
             checks[title].connect("toggled", on_toggled)
             chooser.append(checks[title])
         self.columns_button.set_popover(Gtk.Popover(child=chooser))
+        self._show_host_column()
 
     def visible_column_titles(self) -> list[str]:
         columns = self.list.get_columns()
@@ -335,17 +529,59 @@ class FlowBrowser(Gtk.Box):
             if isinstance(column, Gtk.ColumnViewColumn) and column.get_visible()
         ]
 
+    def _show_host_column(self) -> None:
+        """Com uma origem escolhida o host é o mesmo em toda linha: a coluna só ocuparia espaço."""
+        origin = self.selected_node()
+        many_hosts = origin is None or (origin.parent is self._root and origin.name == OTHER_HOSTS)
+        column = self.list.get_columns().get_item(2)
+        if isinstance(column, Gtk.ColumnViewColumn):
+            column.set_visible(many_hosts and "Host" not in self._hidden_columns)
+
+    def set_loading(self, message: str) -> None:
+        """Mostra `message` com um indicador de espera no lugar da lista; "" volta ao normal."""
+        self._is_loading = bool(message)
+        self.loading.set_title(message)
+        self._show_page()
+
+    def _show_page(self) -> None:
+        """Escolhe entre a lista, o estado vazio, a espera e o "filtro sem resultado"."""
+        self.pages.set_visible_child_name(
+            "loading" if self._is_loading else "split" if self.items else "empty"
+        )
+        if self.selection.get_n_items() or not self.items:
+            self.results.set_visible_child_name("rows")
+            return
+        text, origin = self.search.get_text().strip(), self.selected_node()
+        self.no_match.set_title(
+            f"Nenhuma requisição corresponde a \u201c{text}\u201d"
+            if text
+            else "Nenhuma requisição neste recorte"
+        )
+        narrowing = [f"Origem: {origin.label}"] if origin else []
+        narrowing += ["Só em foco"] if self.only_focused.get_active() else []
+        self.no_match.set_description(" · ".join(narrowing))
+        self.results.set_visible_child_name("no-match")
+
+    def clear_filters(self) -> None:
+        self.search.set_text("")
+        self.only_focused.set_active(False)
+        self._clear_origin()
+
     # --- conteúdo -----------------------------------------------------------
 
     def upsert(self, row: FlowRow) -> RowItem:
         item = self.items.get(row.id)
         if item is None:
             item = self.items[row.id] = RowItem(row)
+            follow = self._at_end()
             self.store.append(item)
             self._attach(item)
             if self.search.get_text() or self.only_focused.get_active():
                 # Uma pasta escondida pelo filtro só reaparece se for reavaliada.
                 self._queue_refilter()
+            if follow:
+                self._follow()
+            self._show_page()
             return item
         previous = item.row
         item.update(row)
@@ -353,7 +589,7 @@ class FlowBrowser(Gtk.Box):
             self._detach(row.id)
             self._attach(item)
         else:
-            self._leaves[row.id].refresh()
+            self._retally(self._leaves[row.id])
         visibility = (previous.matches, previous.intercepted, previous.focused)
         if visibility != (row.matches, row.intercepted, row.focused):
             self._queue_refilter()
@@ -365,6 +601,7 @@ class FlowBrowser(Gtk.Box):
             if found:
                 self.store.remove(position)
             self._detach(flow_id)
+        self._show_page()
 
     def rebuild_tree(self) -> None:
         """Remonta a árvore (as regras de foco mudam onde cada host fica)."""
@@ -380,15 +617,34 @@ class FlowBrowser(Gtk.Box):
         name = segments[-1] if segments else "/"
         folder = self._root
         group = [OTHER_HOSTS] if self.has_focus_rules and not row.focused else []
+        new_folder = False
         for folder_name in (*group, row.host, *segments[:-1]):
+            new_folder = new_folder or folder_name not in folder.folders
             folder = folder.folder(folder_name)
         leaf = Node(f"{name}?{query}" if query else name, parent=folder, item=item)
         assert folder.children is not None
         folder.children.append(leaf)
         self._leaves[row.id] = leaf
+        folder.tally(1, 0, 0)
+        self._retally(leaf)
+        if new_folder:
+            # A pasta entrou na árvore vazia, e vazia o filtro a esconde: reavalia com a folha.
+            self._queue_tree_refilter()
+
+    def _retally(self, leaf: Node) -> None:
+        """Leva às pastas de cima o que mudou na requisição (pausou, liberou, falhou)."""
+        if leaf.item is None or leaf.parent is None:
+            return
+        paused, failed = _tally_of(leaf.item.row)
+        before_paused, before_failed = leaf.tallied
+        if (paused, failed) != leaf.tallied:
+            leaf.parent.tally(0, paused - before_paused, failed - before_failed)
+            leaf.tallied = (paused, failed)
 
     def _detach(self, flow_id: str) -> None:
         node: Node | None = self._leaves.pop(flow_id, None)
+        if node is not None and node.parent is not None:
+            node.parent.tally(-1, -node.tallied[0], -node.tallied[1])
         # Remove a folha e as pastas que ficarem vazias por causa dela.
         while node is not None and node.parent is not None:
             parent = node.parent
@@ -398,7 +654,26 @@ class FlowBrowser(Gtk.Box):
                 parent.children.remove(position)
             if parent.folders.get(node.name) is node:
                 del parent.folders[node.name]
+                parent.terminal = not parent.folders
             node = parent if parent.children.get_n_items() == 0 else None
+
+    def _at_end(self) -> bool:
+        adjustment = self._scroller.get_vadjustment()
+        return adjustment.get_value() + adjustment.get_page_size() >= adjustment.get_upper() - 2
+
+    def _follow(self) -> None:
+        """Acompanha o fim da lista enquanto o usuário estiver no fim dela."""
+
+        def scroll() -> bool:
+            self._follow_queued = False
+            last = self.selection.get_n_items() - 1
+            if last >= 0:
+                self.list.scroll_to(last, None, Gtk.ListScrollFlags.NONE, None)
+            return GLib.SOURCE_REMOVE
+
+        if not self._follow_queued:
+            self._follow_queued = True
+            GLib.idle_add(scroll)
 
     # --- filtro -------------------------------------------------------------
 
@@ -406,7 +681,12 @@ class FlowBrowser(Gtk.Box):
         return isinstance(item, RowItem) and self._visible(item)
 
     def _node_passes(self, node: object, _data: object = None) -> bool:
-        return isinstance(node, Node) and any(self._visible(item) for item in node.leaves())
+        # A barra lateral só tem hosts e pastas, e só os que têm alguma requisição à vista.
+        return (
+            isinstance(node, Node)
+            and node.item is None
+            and any(self._matches(item) for item in node.leaves())
+        )
 
     def _children_model(self, node: object, _data: object = None) -> Gio.ListModel | None:
         if not isinstance(node, Node) or node.children is None:
@@ -415,14 +695,15 @@ class FlowBrowser(Gtk.Box):
         return Gtk.SortListModel(model=visible, sorter=self.tree_sorter)
 
     def _compare_nodes(self, first: object, second: object, _data: object = None) -> int:
-        """Ordem de chegada (empate) ou, com "A–Z" marcado, pastas e requisições por nome."""
+        """Ordem de chegada (empate) ou, com a ordenação por nome ligada, de A a Z."""
         if not self.sort_by_name.get_active():
             return 0
         assert isinstance(first, Node) and isinstance(second, Node)
         a, b = first.name.lower(), second.name.lower()
         return (a > b) - (a < b)
 
-    def _visible(self, item: RowItem) -> bool:
+    def _matches(self, item: RowItem) -> bool:
+        """Passa na busca, no "Só em foco" e no filtro do motor (sem contar a origem)."""
         row = item.row
         if row.intercepted:  # pausado nunca fica escondido pelo filtro
             return True
@@ -432,6 +713,18 @@ class FlowBrowser(Gtk.Box):
         needle = "" if text.startswith("~") else text  # "~..." já foi avaliado pelo motor
         return needle in item.searchable()
 
+    def _visible(self, item: RowItem) -> bool:
+        if item.row.intercepted:
+            return True
+        origin = self.selected_node()
+        return self._matches(item) and (origin is None or self._within(item, origin))
+
+    def _within(self, item: RowItem, origin: Node) -> bool:
+        node = self._leaves.get(item.row.id)
+        while node is not None and node is not origin:
+            node = node.parent
+        return node is origin
+
     def _queue_refilter(self) -> None:
         """Refiltra uma vez só, mesmo que muitas linhas mudem de uma vez."""
 
@@ -439,9 +732,20 @@ class FlowBrowser(Gtk.Box):
             self._refilter_queued = False
             self.filter.changed(Gtk.FilterChange.DIFFERENT)
             self.tree_filter.changed(Gtk.FilterChange.DIFFERENT)
+            self._show_page()
 
         if not self._refilter_queued:
             self._refilter_queued = True
+            GLib.idle_add(refilter)
+
+    def _queue_tree_refilter(self) -> None:
+        def refilter() -> bool:
+            self._tree_refilter_queued = False
+            self.tree_filter.changed(Gtk.FilterChange.LESS_STRICT)
+            return GLib.SOURCE_REMOVE
+
+        if not self._tree_refilter_queued:
+            self._tree_refilter_queued = True
             GLib.idle_add(refilter)
 
     def _on_search_changed(self, entry: Gtk.SearchEntry) -> None:
@@ -459,39 +763,73 @@ class FlowBrowser(Gtk.Box):
 
     # --- seleção ------------------------------------------------------------
 
-    def _in_structure(self) -> bool:
-        return self.stack.get_visible_child_name() == "structure"
-
     def engine_expression(self) -> str:
         """A expressão "~..." deste navegador (o motor só guarda uma por vez)."""
         return self._engine_filter
 
-    def reveal_in_other_view(self) -> None:
-        """Troca de visão mantendo a requisição atual selecionada (Show in Structure/Sequence)."""
+    def _on_origin_changed(self) -> None:
+        if self.selected_node() is None:
+            self.all_origins.select_row(self.all_origins.get_row_at_index(0))
+        else:
+            self.all_origins.unselect_all()
+        self.filter.changed(Gtk.FilterChange.DIFFERENT)
+        self._show_host_column()
+        self._show_page()
+        self._on_selection()
+
+    def _clear_origin(self) -> None:
+        self.tree_selection.set_selected(Gtk.INVALID_LIST_POSITION)
+
+    def reveal_origin(self) -> None:
+        """Escolhe na barra lateral a pasta da requisição atual, abrindo as de cima."""
         row = self.current()
-        self.stack.set_visible_child_name("sequence" if self._in_structure() else "structure")
-        if row:
-            self.select(row.id)
+        if row is None:
+            return
+        self.tree_filter.changed(Gtk.FilterChange.LESS_STRICT)
+        lineage: list[Node] = []
+        node = self._leaves[row.id].parent
+        while node is not None and node.parent is not None:
+            lineage.append(node)
+            node = node.parent
+        for depth, folder in enumerate(reversed(lineage), start=1):
+            position = self._tree_position(folder)
+            if position is None:
+                return
+            if depth < len(lineage):
+                tree_row = self.tree_model.get_row(position)
+                if tree_row is not None:
+                    tree_row.set_expanded(True)
+            else:
+                self.tree_selection.set_selected(position)
+                self.tree.scroll_to(position, Gtk.ListScrollFlags.NONE, None)
+        self.select(row.id)
+
+    def scope(self) -> Node:
+        """A origem escolhida ou, sem nenhuma, a sessão inteira."""
+        return self.selected_node() or self._root
+
+    def paused_count(self) -> int:
+        return self._root.paused
+
+    def next_paused(self, after: str = "") -> str:
+        """Id da próxima requisição pausada depois de `after` (dá a volta); "" se não há."""
+        paused = [flow_id for flow_id, item in self.items.items() if item.row.intercepted]
+        later = paused[paused.index(after) + 1 :] if after in paused else []
+        return (later or paused or [""])[0]
 
     def selected_node(self) -> Node | None:
-        """Nó escolhido na Estrutura (None na Sequência ou sem seleção)."""
-        row = self.tree_selection.get_selected_item() if self._in_structure() else None
+        """A origem escolhida na barra lateral (None quando valem todas)."""
+        row = self.tree_selection.get_selected_item()
         node = row.get_item() if isinstance(row, Gtk.TreeListRow) else None
         return node if isinstance(node, Node) else None
 
     def selected_rows(self) -> list[FlowRow]:
-        """Requisições escolhidas: as marcadas na Sequência, ou as do nó na Estrutura."""
-        if self._in_structure():
-            node = self.selected_node()
-            return [item.row for item in node.leaves()] if node else []
+        """As requisições marcadas na lista."""
         chosen = self.selection.get_selection()
         return self._rows_at(chosen.get_nth(index) for index in range(chosen.get_size()))
 
     def current(self) -> FlowRow | None:
-        """A requisição a detalhar: a folha da árvore, ou a única marcada na lista."""
-        if self._in_structure():
-            node = self.selected_node()
-            return node.item.row if node and node.item else None
+        """A requisição a detalhar: a única marcada na lista."""
         rows = self.selected_rows()
         return rows[0] if len(rows) == 1 else None
 
@@ -503,33 +841,17 @@ class FlowBrowser(Gtk.Box):
         return [item.row for item in items if isinstance(item, RowItem)]
 
     def select(self, flow_id: str) -> None:
-        """Seleciona a requisição na visão que estiver aberta, abrindo as pastas."""
-        self.filter.changed(Gtk.FilterChange.LESS_STRICT)
-        self.tree_filter.changed(Gtk.FilterChange.LESS_STRICT)
+        """Seleciona a requisição na lista, saindo da origem escolhida se ela a esconder."""
         item = self.items[flow_id]
-        if not self._in_structure():
-            for position in range(self.selection.get_n_items()):
-                if self.selection.get_item(position) is item:
-                    self.selection.select_item(position, True)
-                    self.list.scroll_to(position, None, Gtk.ListScrollFlags.NONE, None)
-                    return
-            return
-        lineage: list[Node] = []
-        node: Node | None = self._leaves[flow_id]
-        while node is not None and node.parent is not None:
-            lineage.append(node)
-            node = node.parent
-        for ancestor in reversed(lineage):
-            position = self._tree_position(ancestor)
-            if position is None:
+        origin = self.selected_node()
+        if origin is not None and not self._within(item, origin):
+            self._clear_origin()
+        self.filter.changed(Gtk.FilterChange.LESS_STRICT)
+        for position in range(self.selection.get_n_items()):
+            if self.selection.get_item(position) is item:
+                self.selection.select_item(position, True)
+                self.list.scroll_to(position, None, Gtk.ListScrollFlags.NONE, None)
                 return
-            if ancestor.item is None:
-                tree_row = self.tree_model.get_row(position)
-                if tree_row is not None:
-                    tree_row.set_expanded(True)
-            else:
-                self.tree_selection.set_selected(position)
-                self.tree.scroll_to(position, Gtk.ListScrollFlags.NONE, None)
 
     def _tree_position(self, node: Node) -> int | None:
         for position in range(self.tree_model.get_n_items()):

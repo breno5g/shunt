@@ -411,9 +411,11 @@ class View:
     focused: tuple[Location, ...] = opt((), "Hosts em foco")
     highlights: tuple[Highlight, ...] = opt((), "Regras de destaque")
     header_columns: tuple[str, ...] = opt(
-        (), "Colunas extras na Sequência: valor destes cabeçalhos", "User-Agent"
+        (), "Colunas extras na lista: valor destes cabeçalhos", "User-Agent"
     )
-    hidden_columns: tuple[str, ...] = opt((), "Colunas escondidas na Sequência", "Notas")
+    hidden_columns: tuple[str, ...] = opt(
+        ("Início", "Notas"), "Colunas escondidas na lista", "Notas"
+    )
     viewer_mappings: tuple[ViewerMapping, ...] = opt(
         (), "Formato de visualização por tipo de conteúdo (quando estiver em auto)"
     )

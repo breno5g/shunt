@@ -17,7 +17,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .. import system_proxy  # noqa: E402
 from ..core import paths  # noqa: E402
@@ -29,7 +29,7 @@ from ..proxy.engine import Engine, FlowRow, Side, view_names  # noqa: E402
 from .amf_editor import open_amf_editor  # noqa: E402
 from .detail import DetailPanel, MessageEditor  # noqa: E402
 from .flow_actions import Action, FlowActions, enable_actions  # noqa: E402
-from .flows import FlowBrowser, summary_of  # noqa: E402
+from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
 from .profiles_dialog import open_profiles  # noqa: E402
 from .settings_dialog import open_settings  # noqa: E402
@@ -40,15 +40,76 @@ CONFIG_PATH = paths.config_file()
 PROFILES_DIRECTORY = paths.profiles_directory()
 CA_DIRECTORY = Path.home() / ".mitmproxy"
 CA_CERTIFICATE = CA_DIRECTORY / "mitmproxy-ca-cert.pem"
-CA_HINT = f"CA: {CA_CERTIFICATE} (ou abra http://mitm.it pelo proxy)"
 # shortcut: comando do p11-kit (Arch/Manjaro/Fedora); em Debian/Ubuntu é
 # update-ca-certificates. Detectar a distro quando alguém usar fora daqui.
 CA_INSTALL_COMMAND = f"sudo trust anchor --store {CA_CERTIFICATE}"
-BREAKPOINT_HINT = (
-    "Breakpoint por filtro — ex.: ~d api.exemplo.com & ~q   "
-    "(~q só requisição, ~s só resposta; Enter aplica, vazio desliga)"
-)
+BREAKPOINT_TITLE = "Pausar por filtro"
+BREAKPOINT_EXAMPLE = "~d api.exemplo.com & ~q"
+BREAKPOINT_HINT = "~q só a requisição, ~s só a resposta. Enter aplica; vazio desliga."
 COMPOSE_TEMPLATE = "GET https://exemplo.com/ HTTP/1.1\nUser-Agent: Alfandega\nAccept: */*\n\n"
+
+
+APP_ICON = "io.github.alfandega"
+ICONS_DIRECTORY = Path(__file__).with_name("icons")
+
+
+def use_app_icons() -> str:
+    """Põe os ícones do app no tema e devolve o nome do simbólico.
+
+    Sem instalar nada no sistema: rodando do repositório, o tema de ícones não os acharia.
+    """
+    display = Gdk.Display.get_default()
+    if display is not None:
+        theme = Gtk.IconTheme.get_for_display(display)
+        if str(ICONS_DIRECTORY) not in (theme.get_search_path() or []):
+            theme.add_search_path(str(ICONS_DIRECTORY))
+    return f"{APP_ICON}-symbolic"
+
+
+class EmptyState(Adw.Bin):
+    """Sessão sem requisições: para onde apontar o cliente e o que falta para ver HTTPS."""
+
+    def __init__(
+        self,
+        address: str,
+        on_copy_address: Callable[[], None],
+        on_copy_ca_command: Callable[[], None],
+        on_resume: Callable[[], None],
+        offer_system_proxy: bool,
+    ) -> None:
+        super().__init__()
+        self._address = address
+        self.resume = Gtk.Button(label="Retomar a gravação")
+        self.resume.connect("clicked", lambda _b: on_resume())
+        self.copy_address = Gtk.Button(label="Copiar endereço do proxy")
+        self.copy_address.connect("clicked", lambda _b: on_copy_address())
+        copy_ca = Gtk.Button(label="Copiar comando de instalação do certificado")
+        copy_ca.connect("clicked", lambda _b: on_copy_ca_command())
+        buttons = [self.resume, self.copy_address, copy_ca]
+        if offer_system_proxy:
+            buttons.append(
+                Gtk.Button(label="Usar como proxy do sistema", action_name="win.system-proxy")
+            )
+        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
+        for button in buttons:
+            button.add_css_class("pill")
+            actions.append(button)
+        self.page = Adw.StatusPage(icon_name=use_app_icons(), child=actions)
+        self.set_child(self.page)
+        self.set_recording(True)
+
+    def set_recording(self, recording: bool) -> None:
+        """Uma ação principal por vez: retomar quando pausado; senão, copiar o endereço."""
+        self.resume.set_visible(not recording)
+        for button, primary in ((self.resume, not recording), (self.copy_address, recording)):
+            (button.add_css_class if primary else button.remove_css_class)("suggested-action")
+        self.page.set_title(EMPTY_TITLE if recording else "Gravação pausada")
+        self.page.set_description(
+            f"Aponte o navegador ou o app para o proxy em {self._address}.\n"
+            "Para ver HTTPS, instale o certificado do Alfândega no sistema (uma vez só)."
+            if recording
+            else "Nada é registrado enquanto a gravação está pausada."
+        )
 
 
 class Window(Adw.ApplicationWindow):
@@ -95,7 +156,7 @@ class Window(Adw.ApplicationWindow):
         )
         self.engine.start()
         self.port = self.engine.listen_port() or port  # com --port 0 o sistema escolhe a porta
-        self.title_widget.set_subtitle(f"proxy em {self.host}:{self.port}")
+        self._show_subtitle()
         self.new_session()
         error = self.apply_settings(self.settings, save=False)
         if error:
@@ -111,7 +172,7 @@ class Window(Adw.ApplicationWindow):
         self.tabs.connect("notify::selected-page", lambda *_: self._on_session_selected())
         self.tabs.connect("close-page", self._on_close_session)
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        left.append(Adw.TabBar(view=self.tabs, autohide=False))
+        left.append(Adw.TabBar(view=self.tabs))  # some com uma sessão só: menos moldura
         left.append(self.tabs)
 
         self.detail = DetailPanel(
@@ -121,10 +182,19 @@ class Window(Adw.ApplicationWindow):
             toast=self.toast,
             on_edit_body=self._edit_body,
         )
-        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        right.append(self._build_flow_bar())
-        right.append(self.detail)
-        paned = Gtk.Paned(start_child=left, end_child=right, position=720, vexpand=True)
+        self.right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.right.append(self._build_flow_bar())
+        self.right.append(self.detail)
+        self.right.append(self.paused_bar)
+        # Nenhum lado encolhe abaixo do mínimo: senão a divisória cortaria botões do detalhe.
+        paned = Gtk.Paned(
+            start_child=left,
+            end_child=self.right,
+            position=900,
+            shrink_start_child=False,
+            shrink_end_child=False,
+            vexpand=True,
+        )
         layout = Adw.ToolbarView(content=paned)
         layout.add_top_bar(self._build_header())
         self.ca_banner = Adw.Banner(button_label="Copiar comando de instalação")
@@ -137,6 +207,19 @@ class Window(Adw.ApplicationWindow):
         layout.add_bottom_bar(self._build_bottom())
         self.toasts = Adw.ToastOverlay(child=layout)
         self.set_content(self.toasts)
+        # Janela estreita: a barra de origens recolhe e passa a abrir por cima da lista.
+        self.narrow = False
+        self.set_size_request(900, 560)
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1100sp"))
+        narrow.connect("apply", lambda _breakpoint: self._set_narrow(True))
+        narrow.connect("unapply", lambda _breakpoint: self._set_narrow(False))
+        self.add_breakpoint(narrow)
+
+    def _set_narrow(self, narrow: bool) -> None:
+        self.narrow = narrow
+        for browser in self.sessions.values():
+            browser.split.set_collapsed(narrow)
+            browser.split.set_show_sidebar(not narrow)
 
     def _action(self, name: str, handler: Callable[[], None]) -> Gio.SimpleAction:
         action = Gio.SimpleAction.new(name, None)
@@ -164,7 +247,12 @@ class Window(Adw.ApplicationWindow):
         write: Callable[[Settings, bool], Settings],
     ) -> Gtk.ToggleButton:
         """Botão que liga/desliga uma ferramenta e acompanha as configurações."""
-        button = Gtk.ToggleButton(label=label, tooltip_text=tooltip, active=read(self.settings))
+        button = Gtk.ToggleButton(
+            label=label,
+            tooltip_text=tooltip,
+            active=read(self.settings),
+            css_classes=["flat", "alf-tool"],
+        )
 
         def on_toggled(button: Gtk.ToggleButton) -> None:
             if button.get_active() == read(self.settings):
@@ -183,6 +271,7 @@ class Window(Adw.ApplicationWindow):
         self.record_button = Gtk.ToggleButton(
             icon_name="media-record-symbolic",
             active=True,
+            css_classes=["flat", "alf-tool"],
             tooltip_text="Gravando — clique para pausar",
         )
         self.record_button.connect("toggled", self._on_record_toggled)
@@ -197,12 +286,7 @@ class Window(Adw.ApplicationWindow):
                 lambda s: s.throttle.enabled,
                 lambda s, on: replace(s, throttle=replace(s.throttle, enabled=on)),
             ),
-            self._setting_toggle(
-                "Breakpoints",
-                "Pausar nas localizações configuradas",
-                lambda s: s.breakpoints.enabled,
-                lambda s, on: replace(s, breakpoints=replace(s.breakpoints, enabled=on)),
-            ),
+            self._build_breakpoints(),
             self._setting_toggle(
                 "SSL",
                 "Interceptar HTTPS (SSL Proxying)",
@@ -256,7 +340,67 @@ class Window(Adw.ApplicationWindow):
         header.pack_end(
             Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu")
         )
+        self.paused_button = Gtk.Button(
+            visible=False,
+            css_classes=["accent"],
+            tooltip_text="Ir para a requisição pausada, que espera por você",
+        )
+        self.paused_button.connect("clicked", lambda _b: self._show_next_paused())
+        header.pack_end(self.paused_button)
         return header
+
+    def _build_breakpoints(self) -> Gtk.Widget:
+        """O alternador das localizações configuradas e, na seta, o breakpoint por filtro."""
+        toggle = self._setting_toggle(
+            "Breakpoints",
+            "Pausar nas localizações configuradas",
+            lambda s: s.breakpoints.enabled,
+            lambda s, on: replace(s, breakpoints=replace(s.breakpoints, enabled=on)),
+        )
+        self.breakpoint_entry = Gtk.Entry(placeholder_text=BREAKPOINT_EXAMPLE, width_chars=34)
+        self.breakpoint_entry.connect("activate", self._on_breakpoint)
+        content = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=6,
+            margin_top=12,
+            margin_bottom=12,
+            margin_start=12,
+            margin_end=12,
+        )
+        content.append(Gtk.Label(label=BREAKPOINT_TITLE, xalign=0, css_classes=["heading"]))
+        content.append(self.breakpoint_entry)
+        content.append(
+            Gtk.Label(
+                label=BREAKPOINT_HINT, xalign=0, wrap=True, css_classes=["caption", "dim-label"]
+            )
+        )
+        self.breakpoint_filter = Gtk.MenuButton(
+            icon_name="pan-down-symbolic",
+            popover=Gtk.Popover(child=content),
+            tooltip_text=BREAKPOINT_TITLE,
+            css_classes=["flat"],
+        )
+        box = Gtk.Box()
+        box.append(toggle)
+        box.append(self.breakpoint_filter)
+        return box
+
+    def _show_subtitle(self) -> None:
+        address = f"proxy em {self.host}:{self.port}"
+        recording = self.record_button.get_active()
+        self.title_widget.set_subtitle(address if recording else f"gravação pausada · {address}")
+
+    def _show_next_paused(self) -> None:
+        """Leva à próxima requisição pausada, começando pela sessão aberta."""
+        current = self.browser.current()
+        here = self.current_session()
+        order = [here, *(number for number in self.sessions if number != here)]
+        for number in order:
+            flow_id = self.sessions[number].next_paused(current.id if current else "")
+            if flow_id:
+                self._show_session(number)
+                self.sessions[number].select(flow_id)
+                return
 
     def _build_flow_bar(self) -> Gtk.Widget:
         self.resume_button = Gtk.Button(
@@ -279,32 +423,51 @@ class Window(Adw.ApplicationWindow):
         menu, self.single_flow_actions = self._menu(self.actions.sections())
         selection_menu, _ = self._menu((self.actions.selection_section(),))
         menu.append_section(None, selection_menu)
-        bar = Gtk.Box(spacing=6, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-        self.detail.switcher.set_hexpand(True)
-        self.detail.switcher.set_halign(Gtk.Align.START)
+        # Primeira linha: o que está aberto e o que dá para fazer com ele.
+        self.flow_status = Gtk.Label(valign=Gtk.Align.CENTER)
+        self.flow_title = Gtk.Label(
+            xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["heading"]
+        )
+        title = Gtk.Box(spacing=6, margin_top=6, margin_start=6, margin_end=6)
         for widget in (
-            self.detail.switcher,
+            self.flow_status,
+            self.flow_title,
             Gtk.MenuButton(
                 icon_name="view-more-symbolic", menu_model=menu, tooltip_text="Mais ações"
             ),
             self.replay_button,
-            self.kill_button,
-            self.release_button,
-            self.resume_button,
         ):
-            bar.append(widget)
+            title.append(widget)
+        # O que fazer com uma requisição pausada fica numa barra própria, embaixo do detalhe:
+        # na linha do título, os três botões espremiam o nome da requisição.
+        self.paused_label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self.paused_bar = Gtk.ActionBar(revealed=False)
+        self.paused_bar.pack_start(self.paused_label)
+        for button in (self.resume_button, self.release_button, self.kill_button):
+            self.paused_bar.pack_end(button)
+        # Segunda linha: as abas, que rolam de lado em vez de alargar a janela.
+        self.detail.tabs.set_margin_start(6)
+        self.detail.tabs.set_margin_end(6)
+        bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
+        bar.append(title)
+        bar.append(self.detail.tabs)
         return bar
 
     def _build_bottom(self) -> Gtk.Widget:
-        self.breakpoint_entry = Gtk.Entry(placeholder_text=BREAKPOINT_HINT, hexpand=True)
-        self.breakpoint_entry.connect("activate", self._on_breakpoint)
+        # O rodapé só existe enquanto há um problema a mostrar: o caminho da CA está no
+        # estado vazio e no menu, e o breakpoint por filtro, na seta do botão Breakpoints.
         self.status = Gtk.Label(
-            label=CA_HINT, xalign=1, ellipsize=Pango.EllipsizeMode.END, hexpand=True
+            xalign=0,
+            ellipsize=Pango.EllipsizeMode.END,
+            hexpand=True,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=12,
+            margin_end=12,
+            visible=False,
+            css_classes=["warning"],
         )
-        bottom = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-        bottom.append(self.breakpoint_entry)
-        bottom.append(self.status)
-        return bottom
+        return self.status
 
     # --- sessões --------------------------------------------------------------
 
@@ -322,7 +485,17 @@ class Window(Adw.ApplicationWindow):
         """Cria uma sessão em outra aba (sem mudar para ela) e devolve o número dela."""
         number = self.next_session
         self.next_session += 1
-        browser = FlowBrowser(self.refresh_detail, self._set_engine_filter)
+        empty = EmptyState(
+            f"{self.host}:{self.port}",
+            lambda: self.copy(f"{self.host}:{self.port}", "Endereço do proxy copiado"),
+            self._copy_ca_command,
+            lambda: self.record_button.set_active(True),
+            bool(self.system_proxy),
+        )
+        empty.set_recording(self.record_button.get_active())
+        browser = FlowBrowser(self.refresh_detail, self._set_engine_filter, empty)
+        browser.split.set_collapsed(self.narrow)
+        browser.split.set_show_sidebar(not self.narrow)
         browser.has_focus_rules = bool(self.settings.view.focused)
         self._configure_columns(browser)
         self.sessions[number] = browser
@@ -339,6 +512,14 @@ class Window(Adw.ApplicationWindow):
         # O motor guarda um filtro só: vale o da sessão que está aberta.
         self.run(lambda: self.engine.set_view_filter(self.browser.engine_expression()))
         self.refresh_detail()
+        self._show_session_state()
+
+    def _show_session_state(self) -> None:
+        """Sem requisições o detalhe some (o estado vazio ocupa a janela); e conta as pausadas."""
+        self.right.set_visible(bool(self.browser.items))
+        paused = sum(browser.paused_count() for browser in self.sessions.values())
+        self.paused_button.set_label("1 pausada" if paused == 1 else f"{paused} pausadas")
+        self.paused_button.set_visible(paused > 0)
 
     def _on_close_session(self, tabs: Adw.TabView, page: Adw.TabPage) -> bool:
         number = next(n for n, browser in self.sessions.items() if browser is page.get_child())
@@ -375,10 +556,12 @@ class Window(Adw.ApplicationWindow):
             self._show_session(row.session)
             browser.select(row.id)
             self.present()
+        self._show_session_state()
 
     def _on_removed(self, flow_ids: set[str]) -> None:
         for browser in self.sessions.values():
             browser.remove_flows(flow_ids)
+        self._show_session_state()
 
     def _on_record_toggled(self, button: Gtk.ToggleButton) -> None:
         self.engine.recording = button.get_active()
@@ -387,10 +570,39 @@ class Window(Adw.ApplicationWindow):
             if button.get_active()
             else "Pausado — clique para gravar"
         )
+        self._show_subtitle()
+        for browser in self.sessions.values():
+            if isinstance(browser.empty_state, EmptyState):
+                browser.empty_state.set_recording(button.get_active())
 
     def clear(self) -> None:
-        # As remoções voltam por on_removed, na ordem certa em relação às linhas.
-        self.run(lambda: self.engine.clear(self.current_session()))
+        """Limpa a sessão aberta; pergunta antes se isso jogaria fora uma pausa ou uma nota."""
+        rows = [item.row for item in self.browser.items.values()]
+        paused = sum(row.intercepted for row in rows)
+        notes = sum(bool(row.notes) for row in rows)
+        session = self.current_session()
+
+        def clear_now() -> None:
+            # As remoções voltam por on_removed, na ordem certa em relação às linhas.
+            self.run(lambda: self.engine.clear(session))
+
+        if not paused and not notes:
+            clear_now()
+            return
+        lost = []
+        if paused:
+            lost.append("1 requisição pausada" if paused == 1 else f"{paused} requisições pausadas")
+        if notes:
+            lost.append("1 nota" if notes == 1 else f"{notes} notas")
+        dialog = Adw.AlertDialog(
+            heading="Limpar a sessão?",
+            body=f"A sessão tem {' e '.join(lost)}. Limpar descarta tudo, sem desfazer.",
+        )
+        dialog.add_response("cancel", "Cancelar")
+        dialog.add_response("clear", "Limpar")
+        dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect("response", lambda _dialog, response: response == "clear" and clear_now())
+        dialog.present(self)
 
     def choose_file(self, save: bool, name: str, then: Callable[[Path], object]) -> None:
         dialog = Gtk.FileDialog(initial_name=name) if save else Gtk.FileDialog()
@@ -421,8 +633,11 @@ class Window(Adw.ApplicationWindow):
     def _load_session_file(self, path: Path) -> None:
         """Abre o arquivo numa sessão nova, lendo-o fora da interface (pode ser grande)."""
         session = self.new_session(path.name)
+        browser = self.sessions[session]
+        browser.set_loading(f"Abrindo {path.name}…")
 
         def loaded(count: int) -> None:
+            browser.set_loading("")
             self._show_session(session)
             self.toast(f"{count} requisições carregadas de {path.name}")
 
@@ -484,10 +699,24 @@ class Window(Adw.ApplicationWindow):
         selected = browser.selected_rows()
         node = browser.selected_node()
         paused = bool(row and row.intercepted)
-        self.resume_button.set_sensitive(paused)
-        self.kill_button.set_sensitive(paused)
-        self.release_button.set_sensitive(paused)
+        # Continuar, Sem editar e Descartar só aparecem enquanto há o que liberar.
+        for button in (self.resume_button, self.kill_button, self.release_button):
+            button.set_sensitive(paused)
+        self.paused_bar.set_revealed(paused)
         self.replay_button.set_sensitive(bool(row))
+        item = browser.items.get(row.id) if row else None
+        self.flow_status.set_visible(item is not None)
+        if item is not None and row is not None:
+            self.flow_status.set_label(item.status)
+            self.flow_status.set_css_classes(list(item.pill_classes))
+            self.flow_title.set_label(f"{row.method} {row.host.removeprefix('https://')}{row.path}")
+        elif len(selected) > 1:
+            self.flow_title.set_label(f"{len(selected)} requisições selecionadas")
+        else:
+            self.flow_title.set_label(
+                f"{browser.scope().label or ALL_ORIGINS}: nenhuma selecionada"
+            )
+        self.flow_title.set_tooltip_text(self.flow_title.get_label())
         enable_actions(self.single_flow_actions, bool(row))
         for name, enabled in (
             ("compare", len(selected) == 2),
@@ -508,16 +737,19 @@ class Window(Adw.ApplicationWindow):
             except KeyError:
                 detail = None  # descartado pelo limite de gravação neste instante
         summary = ""
-        if detail is None and node is not None:
-            summary = summary_of(node)
-        elif detail is None and len(selected) > 1:
+        if detail is None and len(selected) > 1:
             summary = f"{len(selected)} requisições selecionadas"
+        elif detail is None:
+            # Sem nada selecionado, o detalhe resume o que a lista mostra (origem ou sessão).
+            summary = summary_of(node or browser.scope())
         self.detail.display(detail, keep_edits, summary)
         # Uma requisição sozinha é mostrada no contexto das que estão visíveis.
         charted = selected if len(selected) > 1 else browser.visible_rows()
         self.detail.chart.set_rows(charted, row.id if row else "")
         if paused and detail:
             self.detail.stack.set_visible_child_name("response" if detail.response else "request")
+            side = "resposta" if detail.response else "requisição"
+            self.paused_label.set_label(f"Pausada na {side}")
 
     def run(self, action: Callable[[], object]) -> bool:
         """Roda uma ação; erro vira aviso na tela em vez de sumir no terminal."""
@@ -707,7 +939,17 @@ class Window(Adw.ApplicationWindow):
         expression = entry.get_text()
         if self.run(lambda: self.engine.set_breakpoint(expression)):
             entry.remove_css_class("error")
-            self.toast("Breakpoint ativo" if expression.strip() else "Breakpoint desligado")
+            active = bool(expression.strip())
+            self.toast("Breakpoint ativo" if active else "Breakpoint desligado")
+            # Com o campo dentro do popover, a seta é quem mostra que há um filtro valendo.
+            if active:
+                self.breakpoint_filter.add_css_class("alf-on")
+            else:
+                self.breakpoint_filter.remove_css_class("alf-on")
+            self.breakpoint_filter.set_tooltip_text(
+                f"Pausando em: {expression.strip()}" if active else BREAKPOINT_TITLE
+            )
+            self.breakpoint_filter.popdown()
         else:
             entry.add_css_class("error")
 
@@ -817,7 +1059,7 @@ class Window(Adw.ApplicationWindow):
     def _show_text(self, title: str, text: str) -> None:
         view = text_view(editable=False)
         view.get_buffer().set_text(text)
-        form_dialog(self, title, scrolled(view), "Fechar", lambda: None)
+        form_dialog(self, title, scrolled(view), "", lambda: None)
 
     def _focus_search(self) -> None:
         self.browser.search.grab_focus()
@@ -860,6 +1102,7 @@ class Window(Adw.ApplicationWindow):
     def _show_status(self, message: str) -> None:
         self.status.set_label(message)
         self.status.set_tooltip_text(message)
+        self.status.set_visible(bool(message))
 
     def _on_close(self, _window: Window) -> bool:
         self.recent_problems.listeners.remove(self._show_problem)

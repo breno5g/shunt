@@ -13,15 +13,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 
 from ..core import paths  # noqa: E402
-from ..core.settings import HIGHLIGHT_COLORS  # noqa: E402
 from ..observability import configure_logging, install_exception_hooks  # noqa: E402
-from .window import Window  # noqa: E402
+from .window import APP_ICON, Window, use_app_icons  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-APPLICATION_ID = "io.github.alfandega"
+APPLICATION_ID = APP_ICON  # o ícone tem o nome do aplicativo, como o GNOME espera
 LOG_FILE = paths.log_file()
-HIGHLIGHT_HEX = ("#e01b24", "#ff7800", "#f6d32d", "#33d17a", "#3584e4", "#9141ac", "#9a9996")
+STYLE_FILE = Path(__file__).with_name("style.css")
 ACCELERATORS = {
     "win.compose": "<Ctrl>n",
     "win.open": "<Ctrl>o",
@@ -34,12 +33,8 @@ ACCELERATORS = {
 
 
 def _load_styles() -> None:
-    rules = "".join(
-        f".hl-{name} {{ background-color: alpha({color}, 0.32); }}\n"
-        for name, color in zip(HIGHLIGHT_COLORS, HIGHLIGHT_HEX, strict=True)
-    )
     provider = Gtk.CssProvider()
-    provider.load_from_string(rules)
+    provider.load_from_path(str(STYLE_FILE))
     display = Gdk.Display.get_default()
     if display is not None:
         Gtk.StyleContext.add_provider_for_display(
@@ -71,6 +66,8 @@ def run_window(
     def activate(app: Adw.Application) -> None:
         if app.props.active_window is None:
             _load_styles()
+            use_app_icons()
+            Gtk.Window.set_default_icon_name(APP_ICON)
             try:
                 Window(app, host, port, recent_problems, LOG_FILE, session_file, start_throttling)
             except RuntimeError as error:

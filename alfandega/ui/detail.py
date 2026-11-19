@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -9,7 +10,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from ..core import http_text  # noqa: E402
 from ..core.amf import amf_tree  # noqa: E402
@@ -102,6 +103,62 @@ class PairTable(Gtk.Box):
             name_entry.grab_focus()
 
 
+class PropertySheet(Gtk.Grid):
+    """Ficha de propriedades: cada linha "rótulo  valor" do texto vira um par alinhado.
+
+    O motor e os resumos entregam texto em colunas (rótulo, dois ou mais espaços, valor);
+    aqui ele é mostrado como ficha, com o rótulo secundário e o valor selecionável.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            column_spacing=18,
+            row_spacing=6,
+            margin_top=12,
+            margin_bottom=12,
+            margin_start=12,
+            margin_end=12,
+            valign=Gtk.Align.START,
+        )
+        self.text = ""
+
+    def set_text(self, text: str) -> None:
+        self.text = text
+        while (child := self.get_first_child()) is not None:
+            self.remove(child)
+        for row, line in enumerate(text.splitlines()):
+            parts = re.split(r" {2,}", line.strip(), maxsplit=1)
+            labelled = len(parts) == 2
+            if labelled:
+                name = Gtk.Label(label=parts[0], xalign=0, yalign=0, css_classes=["dim-label"])
+                self.attach(name, 0, row, 1, 1)
+            value = Gtk.Label(
+                label=parts[-1],
+                xalign=0,
+                hexpand=True,
+                selectable=True,
+                wrap=True,
+                wrap_mode=Pango.WrapMode.WORD_CHAR,
+            )
+            # Linha sem rótulo ("12 requisições selecionadas") ocupa as duas colunas.
+            self.attach(value, 1 if labelled else 0, row, 1 if labelled else 2, 1)
+
+
+def compact_tabs(stack: Gtk.Stack) -> tuple[Gtk.StackSwitcher, Gtk.ScrolledWindow]:
+    """Abas da largura do próprio texto, que rolam de lado em vez de alargar o painel.
+
+    Com o padrão do GTK (todas iguais, 100 px no mínimo) as abas ditavam a largura mínima
+    do detalhe, e a janela não cabia na tela. Devolve o seletor e a caixa que o contém.
+    """
+    switcher = Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.START, css_classes=["alf-tabs"])
+    layout = switcher.get_layout_manager()
+    if isinstance(layout, Gtk.BoxLayout):
+        layout.set_homogeneous(False)
+    box = Gtk.ScrolledWindow(child=switcher, hexpand=True)
+    box.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+    return switcher, box
+
+
 class MessageEditor(Gtk.Box):
     """Editor de uma mensagem: texto bruto, mais tabelas que editam partes dele."""
 
@@ -133,7 +190,7 @@ class MessageEditor(Gtk.Box):
         )
         edit_body.connect("clicked", lambda _b: on_edit_body(self))
         bar = Gtk.Box(spacing=6, margin_start=6, margin_end=6, margin_bottom=6)
-        bar.append(Gtk.StackSwitcher(stack=self.stack, hexpand=True, halign=Gtk.Align.START))
+        bar.append(compact_tabs(self.stack)[1])
         bar.append(edit_body)
         bar.append(format_json)
         self.append(bar)
@@ -203,7 +260,7 @@ class DetailPanel(Gtk.Box):
         # A árvore é feita aqui na interface; os outros formatos vêm do motor.
         self._view_names = [*view_names[:1], TREE_VIEW, *view_names[1:]]
         self.tree = BodyTreeView()
-        self.overview = text_view(editable=False)
+        self.overview = PropertySheet()
         self.request = MessageEditor(REQUEST_PARTS, toast, on_edit_body)
         self.response = MessageEditor((HEADERS_PART,), toast, on_edit_body)
         self.pretty = text_view(editable=False)
@@ -243,7 +300,7 @@ class DetailPanel(Gtk.Box):
             ("chart", "Gráfico", scrolled(self.chart)),
         ):
             self.stack.add_titled(page, name, title)
-        self.switcher = Gtk.StackSwitcher(stack=self.stack)
+        self.switcher, self.tabs = compact_tabs(self.stack)
         self.append(self.stack)
 
     def view(self) -> str:
@@ -262,9 +319,16 @@ class DetailPanel(Gtk.Box):
 
         `keep_edits` preserva as edições que ainda não foram enviadas.
         """
-        self.overview.get_buffer().set_text(detail.overview if detail else summary)
+        self.overview.set_text(detail.overview if detail else summary)
         self.pretty.get_buffer().set_text(detail.pretty if detail else "")
         self.websocket.get_buffer().set_text(detail.websocket if detail else "")
+        # A aba WebSocket só existe para quem tem mensagens: nas outras seria sempre vazia.
+        has_websocket = bool(detail and detail.websocket)
+        if not has_websocket and self.stack.get_visible_child_name() == "websocket":
+            self.stack.set_visible_child_name("overview")
+        page = self.stack.get_child_by_name("websocket")
+        if page is not None:
+            self.stack.get_page(page).set_visible(has_websocket)
         for editor, text in (
             (self.request, detail.request if detail else ""),
             (self.response, detail.response if detail else ""),

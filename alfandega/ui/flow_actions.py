@@ -62,7 +62,7 @@ class FlowActions:
                 ("Bloquear este host", "block-host", self.block_host),
             ),
             (
-                ("Mostrar na outra visão", "reveal", self.reveal),
+                ("Mostrar a origem na barra lateral", "reveal", self.reveal),
                 ("Decodificar Base64 da seleção", "decode-base64", self.decode_base64),
                 ("Validar resposta (W3C)…", "validate", self.validate),
                 ("Publicar como Gist…", "publish-gist", self.publish_gist),
@@ -91,7 +91,7 @@ class FlowActions:
     def _show_text(self, title: str, text: str) -> None:
         view = text_view(editable=False)
         view.get_buffer().set_text(text)
-        form_dialog(self.window, title, scrolled(view), "Fechar", lambda: None)
+        form_dialog(self.window, title, scrolled(view), "", lambda: None)
 
     def _confirm(self, heading: str, body: str, action: str, then: Callable[[], object]) -> None:
         dialog = Adw.AlertDialog(heading=heading, body=body)
@@ -237,7 +237,7 @@ class FlowActions:
             self.window.run(lambda: self.window.engine.remove(others))
 
     def reveal(self) -> None:
-        self.window.browser.reveal_in_other_view()
+        self.window.browser.reveal_origin()
 
     # --- regras a partir da requisição ---------------------------------------------
 

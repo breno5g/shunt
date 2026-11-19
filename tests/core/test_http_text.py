@@ -95,3 +95,14 @@ class DescribeMultipartForms:
         changed = http_text.with_form(self.message, [("user", "admin"), pairs[1]])
         assert changed.body == self.BODY.replace("ana", "admin")
         assert http_text.with_form(self.message, pairs).body == self.BODY
+
+
+class DescribeStatusLine:
+    def test_explains_a_status_that_is_not_obvious(self) -> None:
+        assert http_text.status_line(404, "Not Found") == (
+            "404 Not Found — o servidor não achou o recurso"
+        )
+
+    def test_leaves_an_obvious_or_unknown_status_alone(self) -> None:
+        assert http_text.status_line(200, "OK") == "200 OK"
+        assert http_text.status_line(799, "Custom") == "799 Custom"

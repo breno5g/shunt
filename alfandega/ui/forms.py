@@ -15,7 +15,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from ..core.location import Location, location_of_url  # noqa: E402
 
@@ -28,10 +28,10 @@ def text_view(editable: bool = True) -> Gtk.TextView:
         monospace=True,
         editable=editable,
         wrap_mode=Gtk.WrapMode.WORD_CHAR,
-        top_margin=8,
-        bottom_margin=8,
-        left_margin=8,
-        right_margin=8,
+        top_margin=12,
+        bottom_margin=12,
+        left_margin=12,
+        right_margin=12,
     )
 
 
@@ -51,11 +51,21 @@ def form_dialog(
 ) -> None:
     """Diálogo com um botão de ação; `submit` devolve a mensagem de erro ou None.
 
-    O erro aparece dentro do diálogo: um toast ficaria escondido atrás dele.
+    O erro aparece dentro do diálogo: um toast ficaria escondido atrás dele. Com
+    `action_label` vazio não há botão: o diálogo só mostra, e fecha pelo X ou por Esc.
     """
     dialog = Adw.Dialog(title=title, content_width=width, content_height=height)
+    # No topo, logo abaixo do título: no pé do diálogo ele ficava fora da área visível
+    # quando o conteúdo era mais alto que a janela.
     error_label = Gtk.Label(
-        xalign=0, wrap=True, css_classes=["error"], margin_start=12, margin_end=12
+        xalign=0,
+        wrap=True,
+        visible=False,
+        css_classes=["error"],
+        margin_top=6,
+        margin_bottom=6,
+        margin_start=18,
+        margin_end=18,
     )
 
     def on_click(_button: Gtk.Button) -> None:
@@ -64,25 +74,26 @@ def form_dialog(
             dialog.close()
         else:
             error_label.set_label(message)
+            error_label.set_visible(True)
 
     button = Gtk.Button(label=action_label, css_classes=["suggested-action"])
     button.connect("clicked", on_click)
     header = Adw.HeaderBar(title_widget=title_widget)
-    header.pack_end(button)
-    body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=12)
-    body.append(content)
-    body.append(error_label)
-    layout = Adw.ToolbarView(content=body)
+    if action_label:
+        header.pack_end(button)
+    layout = Adw.ToolbarView(content=content)
     layout.add_top_bar(header)
+    layout.add_top_bar(error_label)
     dialog.set_child(layout)
     dialog.present(parent)
 
 
-def _labelled(label: str, widget: Gtk.Widget) -> Gtk.Box:
-    row = Gtk.Box(spacing=12)
-    row.append(Gtk.Label(label=label, xalign=0, hexpand=True, wrap=True))
-    row.append(widget)
-    return row
+def _group(label: str, tip: str = "") -> Adw.PreferencesGroup:
+    """Grupo com título e, se houver, o exemplo como descrição (os dois são marcação Pango)."""
+    return Adw.PreferencesGroup(
+        title=GLib.markup_escape_text(label),
+        description=GLib.markup_escape_text(f"ex.: {tip}") if tip else "",
+    )
 
 
 def _choice(value: str, choices: tuple[str, ...]) -> tuple[Gtk.DropDown, Reader]:
@@ -141,50 +152,60 @@ def _lines(value: tuple[str, ...]) -> tuple[Gtk.Widget, Reader]:
     return frame, lambda: tuple(line for line in buffer.props.text.splitlines() if line.strip())
 
 
-class ItemList(Gtk.Box):
+class ItemList(Adw.PreferencesGroup):
     """Lista editável de itens de uma dataclass: adicionar, editar, mover e remover."""
 
-    def __init__(self, items: tuple[Any, ...], item_type: type, title: str) -> None:
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    def __init__(self, items: tuple[Any, ...], item_type: type, title: str, tip: str = "") -> None:
+        super().__init__(
+            title=GLib.markup_escape_text(title),
+            description=GLib.markup_escape_text(f"ex.: {tip}") if tip else "",
+        )
         self.items = list(items)
         self._item_type = item_type
         self._title = title
-        self._rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
-        add = Gtk.Button(label="Adicionar", halign=Gtk.Align.START)
+        self._rows: list[Adw.ActionRow] = []
+        add = Gtk.Button(
+            child=Adw.ButtonContent(icon_name="list-add-symbolic", label="Adicionar"),
+            css_classes=["flat"],
+        )
         add.connect("clicked", lambda _b: self._edit(None))
-        self.append(self._rows)
-        self.append(add)
+        self.set_header_suffix(add)
         self._render()
 
     def value(self) -> tuple[Any, ...]:
         return tuple(self.items)
 
     def _render(self) -> None:
-        self._rows.remove_all()
+        for row in self._rows:
+            self.remove(row)
+        self._rows = []
         for index, item in enumerate(self.items):
-            row = Gtk.Box(spacing=6, margin_top=4, margin_bottom=4, margin_start=8, margin_end=8)
+            # O texto do item é dado do usuário (URLs com "&"): nunca marcação.
+            row = Adw.ActionRow(title=str(item), use_markup=False, title_lines=1)
             if hasattr(item, "enabled"):
-                toggle = Gtk.CheckButton(active=item.enabled, tooltip_text="Ativo")
-                toggle.connect("toggled", self._on_toggled, index)
-                row.append(toggle)
-            row.append(
-                Gtk.Label(
-                    label=str(item), xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END
+                toggle = Gtk.Switch(
+                    active=item.enabled, valign=Gtk.Align.CENTER, tooltip_text="Ativo"
                 )
-            )
+                toggle.connect("notify::active", self._on_toggled, index)
+                row.add_prefix(toggle)
             for icon, tooltip, handler in (
                 ("document-edit-symbolic", "Editar", lambda _b, i=index: self._edit(i)),
                 ("go-up-symbolic", "Subir", lambda _b, i=index: self._move(i, -1)),
                 ("go-down-symbolic", "Descer", lambda _b, i=index: self._move(i, 1)),
                 ("user-trash-symbolic", "Remover", lambda _b, i=index: self._remove(i)),
             ):
-                button = Gtk.Button(icon_name=icon, tooltip_text=tooltip, css_classes=["flat"])
+                button = Gtk.Button(
+                    icon_name=icon,
+                    tooltip_text=tooltip,
+                    valign=Gtk.Align.CENTER,
+                    css_classes=["flat"],
+                )
                 button.connect("clicked", handler)
-                row.append(button)
+                row.add_suffix(button)
+            self.add(row)
             self._rows.append(row)
-        self._rows.set_visible(bool(self.items))
 
-    def _on_toggled(self, toggle: Gtk.CheckButton, index: int) -> None:
+    def _on_toggled(self, toggle: Gtk.Switch, _property: object, index: int) -> None:
         self.items[index] = replace(self.items[index], enabled=toggle.get_active())
 
     def _move(self, index: int, step: int) -> None:
@@ -213,56 +234,76 @@ class ItemList(Gtk.Box):
 
 
 def _field_widget(spec: Field[Any], hint: Any, instance: Any) -> tuple[Gtk.Widget, Reader]:
+    """O widget de um campo: uma linha de preferência para valores simples, ou um grupo
+    com título para os compostos (localização, linhas de texto, listas, sub-formulário)."""
     label, tip, choices = (spec.metadata[key] for key in ("label", "hint", "choices"))
     if spec.metadata.get("choices_from"):
         choices = getattr(instance, spec.metadata["choices_from"])()
     value = getattr(instance, spec.name)
-    caption = f"{label} — ex.: {tip}" if tip else label
     if hint is bool:
-        check = Gtk.CheckButton(label=label, active=value)
-        return check, check.get_active
+        switch = Adw.SwitchRow(title=label, active=value)
+        return switch, switch.get_active
     if hint is int:
-        spin = Gtk.SpinButton.new_with_range(0, 1_000_000, 1)
+        spin = Adw.SpinRow.new_with_range(0, 1_000_000, 1)
+        spin.set_title(label)
         spin.set_value(value)
-        return _labelled(label, spin), spin.get_value_as_int
+        return spin, lambda: int(spin.get_value())
     if hint is str and choices:
-        dropdown, read = _choice(value, choices)
-        return _labelled(label, dropdown), read
+        names = Gtk.StringList.new([choice or ANY_CHOICE for choice in choices])
+        combo = Adw.ComboRow(title=label, model=names)
+        combo.set_selected(choices.index(value) if value in choices else 0)
+        return combo, lambda: choices[combo.get_selected()]
     if hint is str:
-        entry = Gtk.Entry(text=value, placeholder_text=tip, hexpand=True, width_chars=28)
-        return _labelled(label, entry), lambda: entry.get_text().strip()
+        kind = Adw.PasswordEntryRow if spec.name == "password" else Adw.EntryRow
+        entry = kind(title=label, text=value, use_markup=False)
+        if tip:
+            # O exemplo fica à vista enquanto o campo está vazio, como um placeholder.
+            example = Gtk.Label(label=f"ex.: {tip}", css_classes=["dim-label", "caption"])
+            entry.add_suffix(example)
+            entry.connect("changed", lambda row: example.set_visible(not row.get_text()))
+            example.set_visible(not value)
+        return entry, lambda: entry.get_text().strip()
 
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-    box.append(Gtk.Label(label=caption, xalign=0, wrap=True, css_classes=["heading"]))
+    if get_origin(hint) is tuple and get_args(hint)[0] is not str:
+        item_list = ItemList(value, get_args(hint)[0], label, tip)
+        return item_list, item_list.value
+    group = _group(label, tip)
     if hint is Location:
         widget, read = _location(value)
-    elif get_origin(hint) is tuple and get_args(hint)[0] is str:
-        widget, read = _lines(value)
     elif get_origin(hint) is tuple:
-        item_list = ItemList(value, get_args(hint)[0], label)
-        widget, read = item_list, item_list.value
+        widget, read = _lines(value)
     elif is_dataclass(hint):
-        widget, read = dataclass_form(value)
-        widget.set_margin_start(12)
+        widget, read = dataclass_form(value, margin=0)
     else:
         raise TypeError(f"Campo {spec.name} tem um tipo sem widget: {hint}")
-    box.append(widget)
-    return box, read
+    group.add(widget)
+    return group, read
 
 
-def dataclass_form[T](instance: T) -> tuple[Gtk.Box, Callable[[], T]]:
-    """Formulário vertical para `instance` e a função que lê o resultado."""
+def dataclass_form[T](instance: T, margin: int = 18) -> tuple[Gtk.Box, Callable[[], T]]:
+    """Formulário vertical para `instance` e a função que lê o resultado.
+
+    Campos simples seguidos viram uma lista em caixa só; cada campo composto é um grupo.
+    """
     hints = get_type_hints(type(instance))
     box = Gtk.Box(
         orientation=Gtk.Orientation.VERTICAL,
-        spacing=10,
-        margin_top=12,
-        margin_bottom=12,
-        margin_start=12,
-        margin_end=12,
+        spacing=18,
+        margin_top=margin,
+        margin_bottom=margin,
+        margin_start=margin,
+        margin_end=margin,
     )
     readers: dict[str, Reader] = {}
+    rows: Adw.PreferencesGroup | None = None
     for spec in fields(instance):  # type: ignore[arg-type]
         widget, readers[spec.name] = _field_widget(spec, hints[spec.name], instance)
-        box.append(widget)
+        if isinstance(widget, Adw.PreferencesRow):
+            if rows is None:
+                rows = Adw.PreferencesGroup()
+                box.append(rows)
+            rows.add(widget)
+        else:
+            rows = None
+            box.append(widget)
     return box, lambda: replace(instance, **{name: read() for name, read in readers.items()})  # type: ignore[type-var]

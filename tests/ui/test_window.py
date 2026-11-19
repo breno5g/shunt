@@ -180,7 +180,7 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         yield
         current = browser.current()
         assert current is not None and current.id == api
-        assert "200 OK" in _text(detail.overview) and "Espera" in _text(detail.overview)
+        assert "200 OK" in detail.overview.text and "Espera" in detail.overview.text
         assert '"segredo": "abacaxi"' in _text(detail.pretty)
         detail.select_view(TREE_VIEW)
         yield
@@ -189,15 +189,28 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         detail.select_view("auto")
         yield
 
-        host_position = browser._tree_position(browser._root.folders[a])
+        # Escolher um host na barra de origens estreita a lista e resume o host no detalhe.
+        host = browser._root.folders[a]
+        assert (host.count, browser._root.count, host.terminal) == ("2", "3", False)
+        host_position = browser._tree_position(host)
         assert host_position is not None
+        browser.selection.unselect_all()
         browser.tree_selection.set_selected(host_position)
         yield
-        assert browser.current() is None and len(browser.selected_rows()) == 2
-        assert "Requisições    2" in _text(detail.overview)
+        assert browser.current() is None and len(browser.visible_rows()) == 2
+        assert "Requisições    2" in detail.overview.text
+        assert "Host" not in browser.visible_column_titles()
 
-        browser.stack.set_visible_child_name("sequence")
+        browser.search.set_text("naoexiste")
         yield
+        yield
+        assert browser.results.get_visible_child_name() == "no-match"
+        browser.clear_filters()
+        yield
+        yield
+        assert browser.selected_node() is None
+        assert browser.results.get_visible_child_name() == "rows"
+        assert "Host" in browser.visible_column_titles()
         assert [row.path for row in browser.visible_rows()] == ["/um", "/api/dois", "/img.png"]
         browser.search.set_text("~bs abacaxi")
         yield
@@ -211,6 +224,9 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         yield
         assert [row.path for row in browser.visible_rows()] == ["/img.png"]
         assert not browser.search.has_css_class("error")
+        # A barra de origens acompanha a busca: só sobra o host que tem a imagem.
+        shown = [browser.tree_model.get_row(i) for i in range(browser.tree_model.get_n_items())]
+        assert [row.get_item().name for row in shown if row] == [b]  # type: ignore[union-attr]
 
         image = next(i for i, item in browser.items.items() if item.row.path == "/img.png")
         browser.select(image)
@@ -240,7 +256,7 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         )
         yield
         yield
-        assert list(browser.items[api].css_classes) == ["hl-verde"]
+        assert list(browser.items[api].css_classes) == ["alf-mark-verde"]
         assert [node.name for node in browser._root.child_nodes()] == [a, "Outros hosts"]
         browser.only_focused.set_active(True)
         yield
@@ -273,7 +289,7 @@ def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
 
     def steps(win: Window) -> Iterator[None]:
         browser, detail = win.browser, win.detail
-        browser.stack.set_visible_child_name("sequence")
+        assert browser.pages.get_visible_child_name() == "empty"
         _get(f"{origin}/api/x?id=1&debug=0")
         yield
         yield
@@ -403,7 +419,6 @@ def test_sessions_columns_and_dialogs(tmp_path: Path, monkeypatch: pytest.Monkey
         # Copiar de uma sessão e colar na outra.
         win._show_session(first)
         yield
-        win.browser.stack.set_visible_child_name("sequence")
         win.browser.selection.select_item(0, True)
         yield
         win.actions.copy_flows()
@@ -436,7 +451,8 @@ def test_sessions_columns_and_dialogs(tmp_path: Path, monkeypatch: pytest.Monkey
         yield
         win.actions.reveal()
         yield
-        assert win.browser.stack.get_visible_child_name() == "structure"
+        revealed = win.browser.selected_node()
+        assert revealed is not None and revealed.name == origin
         assert win.browser.current() is not None
 
         for opener in (win._open_profiles, win._open_connections):
@@ -445,9 +461,9 @@ def test_sessions_columns_and_dialogs(tmp_path: Path, monkeypatch: pytest.Monkey
             _close_dialog(win)
             yield
 
-        # Estrutura em ordem alfabética, e de volta à ordem de chegada.
+        # Origens em ordem de chegada e, com a ordenação ligada, de A a Z.
         for name in ("zebra", "abelha"):
-            _get(f"{origin}/{name}")
+            _get(f"{origin}/{name}/item")
             yield
         yield
         host = win.browser._root.folders[origin]
@@ -458,16 +474,15 @@ def test_sessions_columns_and_dialogs(tmp_path: Path, monkeypatch: pytest.Monkey
         tree_row.set_expanded(True)
         yield
 
-        def leaf_order() -> list[str]:
-            names = [node.name for node in host.child_nodes()]
-            rows = (win.browser.tree_model.get_row(i) for i in range(len(names) + 1))
+        def folder_order() -> list[str]:
+            rows = (win.browser.tree_model.get_row(i) for i in range(len(host.folders) + 1))
             shown = [row.get_item() for row in rows if row is not None]
             return [node.name for node in shown if node is not host]  # type: ignore[union-attr]
 
-        assert leaf_order() == ["um", "zebra", "abelha"]
+        assert folder_order() == ["zebra", "abelha"]  # só pastas: as requisições ficam na lista
         win.browser.sort_by_name.set_active(True)
         yield
-        assert leaf_order() == ["abelha", "um", "zebra"]
+        assert folder_order() == ["abelha", "zebra"]
 
         # Outra máquina barrada: a faixa oferece liberar o endereço.
         win._on_client_refused("192.168.0.7")

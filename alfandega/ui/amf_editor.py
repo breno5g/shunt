@@ -84,4 +84,4 @@ def open_amf_editor(parent: Gtk.Widget, body: bytes, on_apply: Callable[[bytes],
             return str(error)
         return None
 
-    form_dialog(parent, "Editar AMF", editor, "Aplicar", apply, width=900, height=640)
+    form_dialog(parent, "Editar AMF", editor, "Aplicar", apply, width=1000, height=640)

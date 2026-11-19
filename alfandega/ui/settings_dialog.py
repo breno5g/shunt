@@ -32,7 +32,9 @@ def open_settings(
     if page:
         stack.set_visible_child_name(page)
     content = Gtk.Box(vexpand=True)
-    content.append(Gtk.StackSidebar(stack=stack))
+    # Rolável: com vinte páginas, a barra ditava uma altura mínima maior que a janela.
+    sidebar = Gtk.StackSidebar(stack=stack)
+    content.append(Gtk.ScrolledWindow(child=sidebar, hscrollbar_policy=Gtk.PolicyType.NEVER))
     content.append(stack)
 
     def submit() -> str | None:

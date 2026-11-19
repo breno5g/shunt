@@ -15,6 +15,40 @@ from . import multipart
 
 Pair = tuple[str, str]
 
+# O que cada status quer dizer, em uma frase, para quem não lembra de cor.
+STATUS_HINTS = {
+    201: "criado",
+    204: "deu certo, sem corpo na resposta",
+    206: "só um pedaço do conteúdo (Range)",
+    301: "mudou de endereço para sempre",
+    302: "redirecionamento temporário",
+    304: "a cópia em cache do cliente continua valendo",
+    307: "redirecionamento temporário, com o mesmo método",
+    308: "redirecionamento permanente, com o mesmo método",
+    400: "requisição malformada",
+    401: "falta autenticação, ou ela é inválida",
+    403: "autenticado, mas sem permissão",
+    404: "o servidor não achou o recurso",
+    405: "método não aceito neste endereço",
+    408: "o servidor cansou de esperar a requisição",
+    409: "conflito com o estado atual do recurso",
+    410: "existia e foi removido de vez",
+    413: "corpo grande demais",
+    415: "tipo de conteúdo não aceito",
+    422: "entendido, mas com dados inválidos",
+    429: "requisições demais: limite de taxa",
+    500: "erro interno do servidor",
+    502: "o intermediário recebeu uma resposta inválida do servidor de origem",
+    503: "servidor indisponível ou sobrecarregado",
+    504: "o intermediário não recebeu resposta a tempo",
+}
+
+
+def status_line(code: int, reason: str) -> str:
+    """ "404 Not Found — o servidor não achou o recurso"; sem explicação se o status é óbvio."""
+    hint = STATUS_HINTS.get(code)
+    return f"{code} {reason} — {hint}" if hint else f"{code} {reason}"
+
 
 @dataclass(frozen=True)
 class MessageText:
