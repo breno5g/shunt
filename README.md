@@ -1,15 +1,76 @@
-<img src="shunt/ui/icons/hicolor/scalable/apps/io.github.shunt.svg" width="96" alt="">
+<p align="center"><img src="shunt/ui/icons/hicolor/scalable/apps/io.github.shunt.svg" width="96" alt=""></p>
 
-# Shunt
+<h1 align="center">Shunt</h1>
 
-Proxy de depuração HTTP/HTTPS para Linux, com interface GTK4/libadwaita nativa
-(Wayland) e o [mitmproxy](https://mitmproxy.org) como motor. Cobre o fluxo de
-trabalho do Charles Proxy: gravar, inspecionar, pausar, editar e reenviar.
+<p align="center">Proxy de depuração HTTP/HTTPS para Linux, nativo no GNOME.<br>
+Grave, inspecione, pause, edite e reenvie requisições, no fluxo do Charles Proxy.</p>
 
-Até 2026-12-08 se chamava Alfândega; o nome novo faz parte da família de apps Graticule
-(ver `~/Development/projects/design-system/DESIGN.md`).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/janela-clara.png">
+    <img src="docs/screenshots/janela-escura.png" alt="A janela do Shunt: as origens à esquerda, a lista de requisições no meio e, à direita, o detalhe de um 404 com a régua de tempo e as propriedades.">
+  </picture>
+</p>
 
-## Rodar
+O Shunt usa o [mitmproxy](https://mitmproxy.org) como motor e uma interface GTK4/libadwaita
+feita para o Wayland. Quem vem do Charles reconhece tudo: os três painéis, a árvore de
+origens, o filtro acima da lista, as abas do detalhe e o breakpoint editado ali mesmo. Só
+que sem o Java travando cliques no GNOME.
+
+Faz parte da **Graticule**, a família de apps com um design system só (as fontes, o jade, os
+números em pontos e a coruja vêm de lá).
+
+## O que dá para fazer
+
+### Achar a requisição certa no meio de centenas
+
+A lista mostra método, status, host, caminho, tipo, tamanho e tempo, com uma microbarra
+que denuncia o que demorou. Cor só no que foge do esperado: pílula para 4xx, 5xx, erro e
+pausada; faixa na borda para o que espera por você ou falhou. As origens, à esquerda, agrupam
+por host e pasta, com a contagem de cada uma, e o card da sessão soma requisições, bytes e
+falhas. O filtro aceita texto livre e uma sintaxe curta (a dica mostra qual).
+
+### Ver a requisição e a resposta lado a lado
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/bancada-clara.png">
+  <img src="docs/screenshots/bancada-escura.png" alt="A aba Conteúdo: a requisição e a resposta em dois cards lado a lado, com as abas Bruto e Cabeçalhos.">
+</picture>
+
+A aba **Conteúdo** é uma bancada: as duas mensagens em cards, cada uma com o texto bruto e
+tabelas editáveis de cabeçalhos, query, cookies e formulário. **Visualização** mostra JSON e
+XML como árvore, imagens, e corpos AMF e Protobuf decodificados; **Visão geral** traz a régua de tempo (envio,
+conexão, TLS, espera, recebimento) e as propriedades; **Gráfico** põe a sessão numa linha do
+tempo.
+
+### Pausar, editar e seguir
+
+<img src="docs/screenshots/pausada.png" alt="Uma requisição pausada por um breakpoint: o texto da requisição editável e, no rodapé, Descartar, Sem editar e Continuar.">
+
+Um breakpoint (por URL, por host ou por filtro) segura a requisição antes de ela sair, ou a
+resposta antes de voltar. Edite o texto ou as tabelas e escolha: **Continuar** com as
+edições, **Sem editar** ou **Descartar**. Uma faixa acima da lista avisa quando há uma pausada
+que não é a aberta, e cada linha que um breakpoint pararia já mostra o ícone de pausa.
+
+Também dá para **reenviar** (Ctrl+R), repetir N vezes e montar uma requisição nova do zero.
+
+### As ferramentas do Charles
+
+<img src="docs/screenshots/configuracoes.png" alt="As configurações, com uma página por ferramenta: Proxy, SSL, Gravação, Breakpoints, Map Remote, Map Local, Rewrite e outras.">
+
+Throttle, Map Remote, Map Local, Rewrite, Block List, Allow List, No Caching, Block Cookies,
+DNS Spoofing, Mirror, Client Process, Auto Save, foco e destaques, Protobuf e controle remoto,
+com o comportamento do Charles: `tests/differential` roda o Charles de verdade e compara caso a
+caso. As mais usadas (Throttle, Breakpoints, SSL) ficam no topo da janela, a um clique.
+
+### Começar sem ler manual
+
+<img src="docs/screenshots/primeira-abertura.png" alt="A primeira abertura: a coruja, o endereço do proxy e três botões: copiar o endereço, copiar o comando do certificado e usar como proxy do sistema.">
+
+A primeira abertura diz o endereço do proxy e oferece o que falta: copiar o endereço, copiar o
+comando que instala o certificado e virar o proxy do sistema no GNOME.
+
+## Instalar e rodar
 
 ```bash
 uv venv --python /usr/bin/python3 --system-site-packages .venv   # PyGObject vem do sistema
@@ -134,3 +195,7 @@ log são movidas para `shunt`, se a nova ainda não existir.
 CHARLES_BIN=/caminho/charles/bin/charles CHARLES_BASE_CONFIG=/tmp/copia.config \
   .venv/bin/python -m pytest -q tests/differential -m charles
 ```
+
+## Nome
+
+Até 2026-12-08 o Shunt se chamava Alfândega.
