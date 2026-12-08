@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 16:56-0300\n"
+"POT-Creation-Date: 2026-12-08 17:00-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,22 +16,6 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-
-#: shunt/ui/ruler.py:22
-msgid "Envio"
-msgstr ""
-
-#: shunt/ui/ruler.py:23
-msgid "Conexão"
-msgstr ""
-
-#: shunt/ui/ruler.py:25
-msgid "Espera"
-msgstr ""
-
-#: shunt/ui/ruler.py:26
-msgid "Recebimento"
-msgstr ""
 
 #: shunt/cli.py:17
 msgid "shunt convert"
@@ -2017,7 +2001,7 @@ msgstr ""
 msgid "Resposta"
 msgstr ""
 
-#: shunt/ui/detail.py:309 shunt/ui/detail.py:340 shunt/ui/detail.py:392
+#: shunt/ui/detail.py:309 shunt/ui/detail.py:340 shunt/ui/detail.py:429
 #: shunt/ui/flow_actions.py:165
 msgid "Requisição"
 msgstr ""
@@ -2046,11 +2030,15 @@ msgstr ""
 msgid "Tempo"
 msgstr ""
 
-#: shunt/ui/detail.py:478
+#: shunt/ui/detail.py:429
+msgid "Resumo"
+msgstr ""
+
+#: shunt/ui/detail.py:479
 msgid "O corpo não é JSON, XML nem AMF."
 msgstr ""
 
-#: shunt/ui/detail.py:482
+#: shunt/ui/detail.py:483
 msgid "Pacote AMF grande demais para a árvore; use o formato hex dump."
 msgstr ""
 
@@ -2586,6 +2574,22 @@ msgstr ""
 
 #: shunt/ui/profiles_dialog.py:91
 msgid "Salvar as configurações atuais"
+msgstr ""
+
+#: shunt/ui/ruler.py:22
+msgid "Envio"
+msgstr ""
+
+#: shunt/ui/ruler.py:23
+msgid "Conexão"
+msgstr ""
+
+#: shunt/ui/ruler.py:25
+msgid "Espera"
+msgstr ""
+
+#: shunt/ui/ruler.py:26
+msgid "Recebimento"
 msgstr ""
 
 #: shunt/ui/settings_dialog.py:44 shunt/ui/window.py:67

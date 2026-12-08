@@ -388,9 +388,8 @@ class DetailPanel(Gtk.Box):
         properties = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["card", "gt-panel"]
         )
-        properties.append(
-            Gtk.Label(label=tr("Requisição").upper(), xalign=0, css_classes=["gt-caps"])
-        )
+        self.properties_title = Gtk.Label(xalign=0, css_classes=["gt-caps"])
+        properties.append(self.properties_title)
         properties.append(self.overview)
         page = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
@@ -426,6 +425,8 @@ class DetailPanel(Gtk.Box):
         `keep_edits` preserva as edições que ainda não foram enviadas.
         """
         self.overview.set_text(detail.overview if detail else summary)
+        # Sem uma requisição, a ficha é o resumo de uma origem ou da seleção.
+        self.properties_title.set_label((tr("Requisição") if detail else tr("Resumo")).upper())
         self._show_timing(detail)
         self.pretty.get_buffer().set_text(detail.pretty if detail else "")
         self.websocket.get_buffer().set_text(detail.websocket if detail else "")
