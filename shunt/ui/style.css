@@ -183,6 +183,11 @@ columnview.gt-flows > listview > row > cell > * {
 .gt-flows row:selected {
   background-color: color-mix(in srgb, var(--accent-color) 24%, transparent);
 }
+/* E uma borda jade, que as faixas de pausada e de erro (logo abaixo, mesma especificidade)
+   ainda cobrem: o que pede atenção continua à vista na linha escolhida. */
+columnview.gt-flows > listview > row:selected > cell:first-child > * {
+  box-shadow: inset var(--gt-stripe-width) 0 var(--gt-jade);
+}
 
 /* Faixa na borda inicial: o app espera por você (pausada) ou a conexão falhou. Na lista,
    só o conteúdo da primeira célula visível a desenha; na barra de origens, a linha do host
@@ -298,7 +303,44 @@ statuspage.owl-page > scrolledwindow > viewport > box > clamp > box > .icon {
   opacity: var(--gt-secondary-opacity);
 }
 
+/* Os cards do detalhe (Visão geral): 16 px por dentro, no ritmo da família. */
+.gt-panel {
+  padding: 14px 16px;
+}
+
 /* A bancada: os dois cards de mensagem; o respiro de dentro vem das margens dos filhos. */
 .gt-bench-card {
   padding: 10px;
+}
+
+/* Microbarra de tempo, ao lado do número na coluna Tempo: o comprimento é a duração em
+   escala logarítmica (flows.micro_width); quem passa de 1 s fica no tom de aviso. */
+.gt-micro {
+  min-height: 4px;
+  border-radius: 2px;
+  background-color: currentColor;
+  opacity: 0.45;
+}
+.gt-micro.slow {
+  background-color: var(--gt-tone-warning-fg);
+  opacity: 0.8;
+}
+
+/* O card da sessão, no pé das origens. */
+.gt-totals {
+  margin: 8px 10px 10px;
+  padding: 12px 14px;
+}
+
+/* A faixa da pausada, acima da lista: o tom de atenção, uma linha só. */
+.gt-strip {
+  margin: 0 6px 6px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--gt-jade) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gt-jade) 30%, transparent);
+}
+.gt-strip .gt-caps {
+  opacity: 1;
+  color: var(--accent-color);
 }

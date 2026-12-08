@@ -165,7 +165,18 @@ def invented_detail(row: FlowRow) -> FlowDetail:
         notes=row.notes,
         image=b"",
         amf=b"",
+        timing=invented_timing(row.duration_ms) if answered else (),
     )
+
+
+def invented_timing(total: int | None) -> tuple[tuple[str, int, int], ...]:
+    """Fases plausíveis para uma conexão nova: um pouco de envio, conexão e TLS, a espera."""
+    if not total:
+        return ()
+    cuts = [round(total * share) for share in (0.05, 0.25, 0.6, 0.95)]
+    edges = [0, *cuts, total]
+    keys = ("send", "connect", "tls", "wait", "receive")
+    return tuple((key, edges[i], edges[i + 1]) for i, key in enumerate(keys))
 
 
 def seed(window: Window, state: str) -> None:

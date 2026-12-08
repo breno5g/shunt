@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("gi")
 
-from shunt.ui.dots import layout
+from shunt.ui.dots import layout, split_size
 
 
 class DescribeLayout:
@@ -24,3 +24,10 @@ class DescribeLayout:
 
     def test_ignores_what_is_not_a_numeral(self) -> None:
         assert layout("ms", 14) == (0.0, [])
+
+
+class DescribeSplitSize:
+    def test_splits_the_glib_size_into_number_and_unit(self) -> None:
+        number, unit = split_size(1800)
+        assert unit == "kB" and number.replace(",", ".") == "1.8"
+        assert split_size(312) == ("312", "bytes")

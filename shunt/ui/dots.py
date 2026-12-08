@@ -12,7 +12,7 @@ import cairo
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import GObject, Gtk  # noqa: E402
+from gi.repository import GLib, GObject, Gtk  # noqa: E402
 
 GLYPHS = {
     "0": ("01110", "10001", "10001", "10001", "10001", "10001", "01110"),
@@ -56,6 +56,12 @@ def layout(text: str, height: float) -> tuple[float, list[Square]]:
                     squares.append((left, row * pitch + pitch / 2 - half, 2 * half, bit == "1"))
         x += (len(glyph[0]) + 1) * pitch
     return max(0.0, x - pitch), squares
+
+
+def split_size(size: int) -> tuple[str, str]:
+    """ "1,8 kB" → ("1,8", "kB"): o número vai em pontos, a unidade em texto."""
+    number, _space, unit = GLib.format_size(size).replace("\u00a0", " ").rpartition(" ")
+    return number, unit
 
 
 class Dots(Gtk.DrawingArea):

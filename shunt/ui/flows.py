@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
 from typing import Any
@@ -14,13 +15,23 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from ..i18n import N_, tr  # noqa: E402
 from ..proxy.engine import FlowRow  # noqa: E402
-from .dots import Dots  # noqa: E402
+from .dots import Dots, split_size  # noqa: E402
 
 SEARCH_PLACEHOLDER = tr("Filtrar requisições")
 SEARCH_HINT = tr("Por método, URL, status, tipo ou nota — ou ~b texto (corpo), ~h cabeçalho")
 OTHER_HOSTS = tr("Outros hosts")
 ALL_ORIGINS = tr("Todas as origens")
 EMPTY_TITLE = tr("Nenhuma requisição ainda")
+
+
+SLOW_MS = 1000  # a microbarra de quem passa disso fica no tom de aviso
+
+
+def micro_width(duration_ms: int | None) -> int:
+    """Largura da microbarra de tempo: logarítmica, de 3 a 40 px (10 ms ≈ 10, 1 s ≈ 30)."""
+    if duration_ms is None:
+        return 0
+    return round(max(3, min(40, math.log10(duration_ms + 1) * 10)))
 
 
 def tone_of(row: FlowRow) -> str:
@@ -59,6 +70,8 @@ class RowItem(GObject.Object):
     pill_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
     breakpoint = GObject.Property(type=bool, default=False)
     mark_hint = GObject.Property(type=str)
+    micro_width = GObject.Property(type=int, default=0)
+    micro_classes = GObject.Property(type=GObject.TYPE_STRV)  # pyright: ignore[reportArgumentType]
     """A marcação dita em texto: a cor sozinha não chega ao leitor de tela."""
 
     def __init__(self, row: FlowRow) -> None:
@@ -77,6 +90,9 @@ class RowItem(GObject.Object):
         self.content_type = row.content_type.partition(";")[0].rpartition("/")[2].strip()
         self.size = GLib.format_size(row.size) if row.size else ""
         self.time = "" if row.duration_ms is None else f"{row.duration_ms} ms"
+        self.micro_width = micro_width(row.duration_ms)
+        slow = (row.duration_ms or 0) > SLOW_MS
+        self.micro_classes = ["gt-micro", "slow"] if slow else ["gt-micro"]
         self.started = datetime.fromtimestamp(row.started).strftime("%H:%M:%S.%f")[:-3]
         self.notes = row.notes.replace("\n", " ")
         self.extra = list(row.extra)
@@ -113,11 +129,14 @@ class Node(GObject.Object):
         self.children: Gio.ListStore | None = None if item else Gio.ListStore(item_type=Node)
         self.folders: dict[str, Node] = {}
         self.total = self.paused = self.failed = self.breakpoints = 0
-        self.tallied: tuple[int, int, int] = (0, 0, 0)
-        """Numa requisição: o que ela já somou às pastas acima (pausada, falhou, breakpoint)."""
+        self.size = 0
+        self.tallied: tuple[int, int, int, int] = (0, 0, 0, 0)
+        """Numa requisição: o que já somou às pastas acima (pausada, falhou, breakpoint, bytes)."""
         self.label = name.removeprefix("https://")  # https é o esperado; só o http aparece
 
-    def tally(self, total: int, paused: int, failed: int, breakpoints: int = 0) -> None:
+    def tally(
+        self, total: int, paused: int, failed: int, breakpoints: int = 0, size: int = 0
+    ) -> None:
         """Soma à contagem deste nó e dos de cima, e atualiza o que a barra lateral mostra."""
         node: Node | None = self
         while node is not None:
@@ -125,6 +144,7 @@ class Node(GObject.Object):
             node.paused += paused
             node.failed += failed
             node.breakpoints += breakpoints
+            node.size += size
             node.has_breakpoint = node.breakpoints > 0
             node.count = str(node.total)
             # Pausada pede você agora; falha só informa. Uma faixa por linha: vale a primeira.
@@ -198,6 +218,7 @@ LABEL_KINDS: dict[str, dict[str, Any]] = {
     "": {},
     "pill": {"halign": Gtk.Align.START, "ellipsize": Pango.EllipsizeMode.NONE},
     "number": {"xalign": 1, "css_classes": ["numeric"]},
+    "timed": {"xalign": 1, "css_classes": ["numeric"]},
     "dim": {"css_classes": ["gt-secondary"], "hexpand": True},
     "flagged": {"hexpand": True},
 }
@@ -265,6 +286,11 @@ def bound_label_factory(
             content = Gtk.Box(spacing=6)
             content.append(slot)
             content.append(label)
+        elif kind == "timed":
+            # A microbarra encosta no número, que fica à direita como nas outras colunas.
+            content = Gtk.Box(spacing=8)
+            content.append(Gtk.Box(halign=Gtk.Align.END, hexpand=True, valign=Gtk.Align.CENTER))
+            content.append(label)
         elif kind in BOXED_KINDS:
             content = Gtk.Box()
             content.append(label)
@@ -293,6 +319,13 @@ def bound_label_factory(
         ]
         if kind == "pill":
             bindings[cell].append(item.bind_property("pill_classes", label, "css-classes", flags))
+        bar = content.get_first_child() if kind == "timed" else None
+        if bar is not None:
+            bindings[cell] += [
+                item.bind_property("micro_width", bar, "width-request", flags),
+                item.bind_property("micro_width", bar, "visible", flags, _positive),
+                item.bind_property("micro_classes", bar, "css-classes", flags),
+            ]
         slot = content.get_first_child() if kind == "flagged" else None
         if slot is not None and (mark := slot.get_first_child()) is not None:
             bindings[cell].append(item.bind_property("breakpoint", mark, "visible", flags))
@@ -346,6 +379,7 @@ def _column(
 # acessibilidade cortava "DELETE" e os tempos.
 EXPAND, NATURAL = "*", ""
 FLAG_SLOT = 22  # o indicador de breakpoint (16 px) e o espaço até o método
+MICRO_SLOT = 48  # a microbarra mais larga (40 px) e o espaço até o número
 CELL_PADDING = 12
 # título, propriedade do RowItem, chave de ordenação, largura, tipo de rótulo (LABEL_KINDS).
 # O título no original é o id da coluna (é o que fica salvo em "colunas escondidas");
@@ -357,12 +391,16 @@ COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], str, str], ...] = (
     (N_("Caminho"), "path", lambda row: row.path, EXPAND, ""),
     (N_("Tipo"), "content_type", lambda row: row.content_type, "javascript", "dim"),
     (N_("Tamanho"), "size", lambda row: row.size, "1000 bytes", "number"),
-    (N_("Tempo"), "time", lambda row: row.duration_ms or 0, "000000 ms", "number"),
+    (N_("Tempo"), "time", lambda row: row.duration_ms or 0, "000000 ms", "timed"),
     (N_("Início"), "started", lambda row: row.started, "00:00:00.000", "number"),
     (N_("Notas"), "notes", lambda row: row.notes, tr("uma nota de algumas palavras"), ""),
 )
 HOST_COLUMN = next(i for i, column in enumerate(COLUMNS) if column[1] == "host")
 TYPE_COLUMN = next(i for i, column in enumerate(COLUMNS) if column[1] == "content_type")
+
+
+def _positive(_binding: GObject.Binding, value: int) -> bool:
+    return value > 0
 
 
 def _as_text(_binding: GObject.Binding, value: int) -> str:
@@ -418,8 +456,41 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
     return factory
 
 
-def _tally_of(row: FlowRow) -> tuple[int, int, int]:
-    return int(row.intercepted), int(row.status == "erro"), int(row.breakpoint)
+def _tally_of(row: FlowRow) -> tuple[int, int, int, int]:
+    return int(row.intercepted), int(row.status == "erro"), int(row.breakpoint), row.size
+
+
+class PausedStrip(Gtk.Revealer):
+    """Uma linha acima da lista quando uma requisição pausada espera e não é a que está aberta.
+
+    Abrir leva a ela; Continuar a libera como está (sem abrir, não há edição a aplicar).
+    """
+
+    def __init__(self) -> None:
+        super().__init__(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self.flow_id = ""
+        self.method = Gtk.Label(css_classes=["gt-secondary"])
+        self.target = Gtk.Label(
+            xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["heading"]
+        )
+        self.open_button = Gtk.Button(label=tr("Abrir"))
+        self.continue_button = Gtk.Button(
+            label=tr("Continuar"),
+            css_classes=["suggested-action"],
+            tooltip_text=tr("Libera a requisição pausada como está"),
+        )
+        box = Gtk.Box(spacing=12, css_classes=["gt-strip"])
+        box.append(Gtk.Label(label=tr("Pausada").upper(), css_classes=["gt-caps"]))
+        for widget in (self.method, self.target, self.open_button, self.continue_button):
+            box.append(widget)
+        self.set_child(box)
+
+    def point_at(self, row: FlowRow | None) -> None:
+        self.set_reveal_child(row is not None)
+        if row is not None:
+            self.flow_id = row.id
+            self.method.set_label(row.method)
+            self.target.set_label(f"{row.host.removeprefix('https://')}{row.path}")
 
 
 class FlowBrowser(Gtk.Box):
@@ -514,7 +585,9 @@ class FlowBrowser(Gtk.Box):
         self.pages.add_named(self.empty_state, "empty")
         self.pages.add_named(self.loading, "loading")
         self.pages.add_named(self.split, "split")
+        self.paused_strip = PausedStrip()
         self.append(bar)
+        self.append(self.paused_strip)
         self.append(self.pages)
         self._is_loading = False
 
@@ -556,7 +629,52 @@ class FlowBrowser(Gtk.Box):
         origins = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         origins.append(top)
         origins.append(Gtk.ScrolledWindow(child=self.tree, vexpand=True))
+        origins.append(self._build_totals())
         return origins
+
+    def _build_totals(self) -> Gtk.Widget:
+        """O card da sessão, no pé das origens: requisições, bytes recebidos e falhas."""
+        self.totals_card = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=8,
+            visible=False,
+            css_classes=["card", "gt-totals"],
+        )
+        self.totals_card.append(
+            Gtk.Label(label=tr("Sessão").upper(), xalign=0, css_classes=["gt-caps"])
+        )
+        figures = Gtk.Box(spacing=18)
+        self.totals: list[tuple[Dots, Gtk.Label]] = []
+        for _ in range(3):
+            value, unit = Dots(16), Gtk.Label(xalign=0, css_classes=["gt-secondary", "caption"])
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            column.append(value)
+            column.append(unit)
+            figures.append(column)
+            self.totals.append((value, unit))
+        self.totals_card.append(figures)
+        return self.totals_card
+
+    def _show_strip(self) -> None:
+        current = self.current()
+        paused = self.next_paused(current.id if current else "") if self._root.paused else ""
+        waiting = paused and not (current and current.id == paused)
+        self.paused_strip.point_at(self.items[paused].row if waiting else None)
+
+    def _show_totals(self) -> None:
+        root = self._root
+        self.totals_card.set_visible(root.total > 0)
+        number, unit = split_size(root.size)
+        figures = (
+            (str(root.total), tr("requisição") if root.total == 1 else tr("requisições")),
+            (number, tr("{unit} recebidos").format(unit=unit)),
+            (str(root.failed), tr("falhou") if root.failed == 1 else tr("falharam")),
+        )
+        for (value, unit_label), (text, words) in zip(self.totals, figures, strict=True):
+            value.set_property("text", text)
+            unit_label.set_label(words)
+        failed = self.totals[2][0]
+        failed.set_css_classes(["error"] if root.failed else [])
 
     def _build_sequence(self) -> Gtk.Widget:
         self.store = Gio.ListStore(item_type=RowItem)
@@ -581,6 +699,7 @@ class FlowBrowser(Gtk.Box):
             )
         )
         self.selection.connect("selection-changed", lambda *_: self._on_selection())
+        self.selection.connect("selection-changed", lambda *_: self._show_strip())
         self.selection.connect("items-changed", lambda *_: self._show_page())
         self.list.set_model(self.selection)
         self._scroller = Gtk.ScrolledWindow(child=self.list, vexpand=True)
@@ -656,7 +775,8 @@ class FlowBrowser(Gtk.Box):
                 self.list.create_pango_layout(text).get_pixel_size()[0]
                 for text in (sample, tr(title))
             )
-            column.set_fixed_width(widest + CELL_PADDING + (FLAG_SLOT if kind == "flagged" else 0))
+            slot = {"flagged": FLAG_SLOT, "timed": MICRO_SLOT}.get(kind, 0)
+            column.set_fixed_width(widest + CELL_PADDING + slot)
 
     def visible_column_titles(self) -> list[str]:
         """As colunas à vista, pelo título original (o que fica salvo, seja qual for a língua)."""
@@ -731,6 +851,8 @@ class FlowBrowser(Gtk.Box):
             if follow:
                 self._follow()
             self._show_page()
+            self._show_totals()
+            self._show_strip()
             return item
         previous = item.row
         item.update(row)
@@ -742,6 +864,8 @@ class FlowBrowser(Gtk.Box):
         visibility = (previous.matches, previous.intercepted, previous.focused)
         if visibility != (row.matches, row.intercepted, row.focused):
             self._queue_refilter()
+        self._show_totals()
+        self._show_strip()
         return item
 
     def remove_flows(self, flow_ids: set[str]) -> None:
@@ -751,6 +875,8 @@ class FlowBrowser(Gtk.Box):
                 self.store.remove(position)
             self._detach(flow_id)
         self._show_page()
+        self._show_totals()
+        self._show_strip()
 
     def rebuild_tree(self) -> None:
         """Remonta a árvore (as regras de foco mudam onde cada host fica)."""

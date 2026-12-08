@@ -6,7 +6,7 @@ pytest.importorskip("gi")
 
 from shunt.core.settings import HIGHLIGHT_COLORS
 from shunt.ui.app import STYLE_FILE
-from shunt.ui.flows import FlowBrowser, row_classes, tone_of
+from shunt.ui.flows import FlowBrowser, micro_width, row_classes, tone_of
 from shunt.ui.window import APP_ICON, ICONS_DIRECTORY
 
 from .test_chart import _row
@@ -60,6 +60,37 @@ class DescribeOriginTally:
         assert browser._root.breakpoints == 0 and browser._root.count == "0"
 
 
+@pytest.mark.gui
+class DescribeSessionExtras:
+    def test_the_session_card_adds_up_requests_bytes_and_failures(self) -> None:
+        browser = FlowBrowser(lambda: None, lambda _expression: None)
+        assert not browser.totals_card.get_visible()
+        browser.upsert(replace(ROW, size=1000))
+        browser.upsert(replace(ROW, id="2", size=800, status="erro"))
+        assert browser.totals_card.get_visible()
+        figures = [value.get_property("text") for value, _unit in browser.totals]
+        assert [figure.replace(",", ".") for figure in figures] == [
+            "2",
+            "1.8",
+            "1",
+        ]  # a vírgula vem da língua
+        browser.remove_flows({"2"})
+        assert browser._root.size == 1000 and browser._root.failed == 0
+
+    def test_the_strip_points_at_a_paused_request_until_it_is_the_open_one(self) -> None:
+        browser = FlowBrowser(lambda: None, lambda _expression: None)
+        browser.upsert(ROW)
+        browser.upsert(replace(ROW, id="p", path="/pausada", intercepted=True))
+        strip = browser.paused_strip
+        assert strip.get_reveal_child() and strip.flow_id == "p"
+        browser.select("p")
+        assert not strip.get_reveal_child()
+        browser.select(ROW.id)
+        assert strip.get_reveal_child()
+        browser.upsert(replace(ROW, id="p", path="/pausada", intercepted=False))
+        assert not strip.get_reveal_child()
+
+
 def test_every_highlight_colour_has_a_mark_style() -> None:
     styles = STYLE_FILE.read_text()
     for name in HIGHLIGHT_COLORS:
@@ -72,3 +103,12 @@ def test_the_desktop_entry_names_an_icon_the_app_ships() -> None:
     assert f"Icon={APP_ICON}\n" in entry and f"StartupWMClass={APP_ICON}\n" in entry
     assert (ICONS_DIRECTORY / "hicolor/scalable/apps" / f"{APP_ICON}.svg").is_file()
     assert (ICONS_DIRECTORY / "hicolor/symbolic/apps" / f"{APP_ICON}-symbolic.svg").is_file()
+
+
+class DescribeMicroWidth:
+    def test_grows_with_the_log_of_the_duration_between_3_and_40_px(self) -> None:
+        assert micro_width(None) == 0
+        assert micro_width(0) == 3
+        assert micro_width(9) == 10
+        assert micro_width(999) == 30
+        assert micro_width(10**9) == 40

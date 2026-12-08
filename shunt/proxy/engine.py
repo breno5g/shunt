@@ -85,6 +85,38 @@ class FlowRow:
     """Um breakpoint ligado (por localização ou pelo filtro) pausaria esta requisição."""
 
 
+TimingPhase = tuple[str, int, int]
+"""Uma fase do tempo de uma requisição: chave, início e fim em ms desde a chegada dela."""
+
+
+def timeline(flow: http.HTTPFlow) -> tuple[TimingPhase, ...]:
+    """As fases de uma requisição, em ordem: "send" (o proxy recebe a requisição), "connect" e
+    "tls" (só se a conexão com o servidor foi aberta para ela, e não reaproveitada), "wait" (até
+    o começo da resposta) e "receive". As que não aconteceram ficam de fora.
+    """
+    request, response, server = flow.request, flow.response, flow.server_conn
+    origin = request.timestamp_start
+    spans: list[tuple[str, float | None, float | None]] = [("send", origin, request.timestamp_end)]
+    ready = [request.timestamp_end]
+    if server.timestamp_start is not None and server.timestamp_start >= origin:
+        spans += [
+            ("connect", server.timestamp_start, server.timestamp_tcp_setup),
+            ("tls", server.timestamp_tcp_setup, server.timestamp_tls_setup),
+        ]
+        ready += [server.timestamp_tcp_setup, server.timestamp_tls_setup]
+    if response is not None:
+        waited_from = max((moment for moment in ready if moment is not None), default=None)
+        spans += [
+            ("wait", waited_from, response.timestamp_start),
+            ("receive", response.timestamp_start, response.timestamp_end),
+        ]
+    return tuple(
+        (key, round((start - origin) * 1000), round((end - origin) * 1000))
+        for key, start, end in spans
+        if start is not None and end is not None and end >= start
+    )
+
+
 @dataclass(frozen=True)
 class FlowDetail:
     request: str
@@ -97,6 +129,8 @@ class FlowDetail:
     """Corpo da resposta quando ela é uma imagem; vazio caso contrário."""
     amf: bytes
     """Corpo da mensagem escolhida em `pretty_of` quando é AMF; vazio caso contrário."""
+    timing: tuple[TimingPhase, ...] = ()
+    """As fases do tempo, para a régua da Visão geral (ver `timeline`)."""
 
 
 def view_names() -> list[str]:
@@ -141,14 +175,7 @@ def _overview(flow: http.HTTPFlow) -> str:
     lines += [
         (tr("Tamanho req."), _size(request)),
         (tr("Tamanho resp."), _size(response) if response else "—"),
-        (tr("Conexão"), _ms(server.timestamp_start, server.timestamp_tcp_setup)),
-        ("Handshake TLS", _ms(server.timestamp_tcp_setup, server.timestamp_tls_setup)),
-        (tr("Envio"), _ms(request.timestamp_start, request.timestamp_end)),
-        (tr("Espera"), _ms(request.timestamp_end, response.timestamp_start if response else None)),
-        (
-            tr("Recebimento"),
-            _ms(response.timestamp_start, response.timestamp_end) if response else "—",
-        ),
+        # As fases do tempo vão para a régua (FlowDetail.timing); aqui só o total.
         (tr("Total"), _ms(request.timestamp_start, response.timestamp_end if response else None)),
     ]
     if flow.is_replay:
@@ -399,6 +426,7 @@ class Engine:
                 amf=(message.get_content(strict=False) or b"")
                 if "application/x-amf" in message.headers.get("content-type", "")
                 else b"",
+                timing=timeline(flow),
             )
 
         return self._call(read)

@@ -30,7 +30,7 @@ from ..proxy.certificates import export_root  # noqa: E402
 from ..proxy.engine import Engine, FlowRow, Side, view_names  # noqa: E402
 from .amf_editor import open_amf_editor  # noqa: E402
 from .detail import DetailPanel, MessageEditor  # noqa: E402
-from .dots import Dots  # noqa: E402
+from .dots import Dots, split_size  # noqa: E402
 from .flow_actions import FLOW_MENU, ORIGIN_MENU, RULES, FlowActions, build_menu  # noqa: E402
 from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of, tone_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
@@ -315,6 +315,10 @@ class Window(Adw.ApplicationWindow):
         self.right.set_visible(has_rows and (detail_page or not self.paged))
         self.back_button.set_visible(detail_page)
 
+    def _open_paused(self, browser: FlowBrowser) -> None:
+        browser.select(browser.paused_strip.flow_id)
+        self._open_detail()
+
     def _back_to_list(self) -> None:
         self._show_page("list")
         self.browser.list.grab_focus()
@@ -458,6 +462,13 @@ class Window(Adw.ApplicationWindow):
         )
         header.pack_end(
             Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=tr("Menu"))
+        )
+        header.pack_end(
+            Gtk.Button(
+                icon_name="document-edit-symbolic",
+                action_name="win.compose",
+                tooltip_text=tr("Nova requisição"),
+            )
         )
         # O número em pontos, a palavra no texto, como nos valores ao vivo da família.
         self.paused_count = Dots(12)
@@ -672,8 +683,7 @@ class Window(Adw.ApplicationWindow):
             self.headline_time_unit.set_label("s" if seconds else "ms")
         size_metric.set_visible(row.size > 0)
         if row.size:
-            # GLib.format_size dá "1,8 kB": o número em pontos, a unidade em texto.
-            number, _space, unit = GLib.format_size(row.size).replace("\u00a0", " ").rpartition(" ")
+            number, unit = split_size(row.size)
             self.headline_size.set_property("text", number)
             self.headline_size_unit.set_label(unit)
 
@@ -721,6 +731,11 @@ class Window(Adw.ApplicationWindow):
             self.refresh_detail, self._set_engine_filter, empty, self.flow_menu, self.origin_menu
         )
         self._fit(browser)
+        strip = browser.paused_strip
+        strip.open_button.connect("clicked", lambda _b: self._open_paused(browser))
+        strip.continue_button.connect(
+            "clicked", lambda _b: self.run(lambda: self.engine.resume_unchanged(strip.flow_id))
+        )
         click = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         click.connect("released", lambda _g, _n, x, y: self._on_list_click(browser.list, x, y))
         browser.list.add_controller(click)

@@ -19,7 +19,9 @@ from ..core.http_text import MessageText, Pair  # noqa: E402
 from ..i18n import tr  # noqa: E402
 from ..proxy.engine import FlowDetail, Side  # noqa: E402
 from .chart import TimelineChart  # noqa: E402
+from .dots import Dots  # noqa: E402
 from .forms import scrolled, text_view  # noqa: E402
+from .ruler import TimingRuler  # noqa: E402
 from .tree_view import BodyTreeView  # noqa: E402
 
 TREE_VIEW = "árvore (JSON/XML/AMF)"
@@ -353,7 +355,7 @@ class DetailPanel(Gtk.Box):
             self.bench.append(card)
         self.stack = Gtk.Stack()
         for name, title, page in (
-            ("overview", tr("Visão geral"), scrolled(self.overview)),
+            ("overview", tr("Visão geral"), scrolled(self._build_overview())),
             ("contents", tr("Conteúdo"), self.bench),
             ("pretty", tr("Visualização"), pretty_page),
             ("websocket", "WebSocket", scrolled(self.websocket)),
@@ -363,6 +365,49 @@ class DetailPanel(Gtk.Box):
             self.stack.add_titled(page, name, title)
         self.switcher, self.tabs = compact_tabs(self.stack)
         self.append(self.stack)
+
+    def _build_overview(self) -> Gtk.Widget:
+        """Dois cards: o tempo (a régua, quando há fases) e as propriedades da requisição."""
+        self.ruler = TimingRuler()
+        self.total_time = Dots(12, css_classes=["gt-secondary"])
+        head = Gtk.Box(spacing=6)
+        head.append(
+            Gtk.Label(label=tr("Tempo").upper(), xalign=0, hexpand=True, css_classes=["gt-caps"])
+        )
+        head.append(self.total_time)
+        head.append(Gtk.Label(label="ms", css_classes=["gt-secondary"]))
+        self.timing_card = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["card", "gt-panel"]
+        )
+        self.timing_card.append(head)
+        self.timing_card.append(self.ruler)
+        self.overview.set_margin_top(0)
+        self.overview.set_margin_bottom(0)
+        self.overview.set_margin_start(0)
+        self.overview.set_margin_end(0)
+        properties = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["card", "gt-panel"]
+        )
+        properties.append(
+            Gtk.Label(label=tr("Requisição").upper(), xalign=0, css_classes=["gt-caps"])
+        )
+        properties.append(self.overview)
+        page = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=12,
+            margin_start=12,
+            margin_end=12,
+            margin_bottom=12,
+        )
+        page.append(self.timing_card)
+        page.append(properties)
+        return page
+
+    def _show_timing(self, detail: FlowDetail | None) -> None:
+        phases = detail.timing if detail else ()
+        self.timing_card.set_visible(bool(phases))
+        self.ruler.set_phases(phases)
+        self.total_time.set_property("text", str(max((end for *_, end in phases), default=0)))
 
     def view(self) -> str:
         """O formato a pedir ao motor ("auto" enquanto a árvore estiver escolhida)."""
@@ -381,6 +426,7 @@ class DetailPanel(Gtk.Box):
         `keep_edits` preserva as edições que ainda não foram enviadas.
         """
         self.overview.set_text(detail.overview if detail else summary)
+        self._show_timing(detail)
         self.pretty.get_buffer().set_text(detail.pretty if detail else "")
         self.websocket.get_buffer().set_text(detail.websocket if detail else "")
         # A aba WebSocket só existe para quem tem mensagens: nas outras seria sempre vazia.

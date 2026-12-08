@@ -180,7 +180,8 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         yield
         current = browser.current()
         assert current is not None and current.id == api
-        assert "200 OK" in detail.overview.text and "Espera" in detail.overview.text
+        assert "200 OK" in detail.overview.text
+        assert [key for key, *_ in detail.ruler.phases][-2:] == ["wait", "receive"]
         assert '"segredo": "abacaxi"' in _text(detail.pretty)
         detail.select_view(TREE_VIEW)
         yield
