@@ -406,28 +406,28 @@ REMOVE = (
     ),
 )
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {
     "add_header_with_blank_name": (
         "Charles drops the connection (NullPointerException in its Rewrite tool); "
-        "Alfândega forwards the request without the header"
+        "Shunt forwards the request without the header"
     ),
     "modify_header_by_value_only": (
         "Charles drops the connection (NullPointerException in its Rewrite tool) when "
-        "both the match name and the new name are blank; Alfândega rewrites every "
+        "both the match name and the new name are blank; Shunt rewrites every "
         "header whose value matches"
     ),
     "remove_header_by_regex_name": (
         "Charles drops the connection (IndexOutOfBoundsException in its Rewrite tool) "
-        "when the rule matches two headers; Alfândega removes both"
+        "when the rule matches two headers; Shunt removes both"
     ),
     "remove_header_repeated_lines": (
         "Charles drops the connection (IndexOutOfBoundsException in its Rewrite tool) "
-        "when the rule matches two header lines; Alfândega removes both"
+        "when the rule matches two header lines; Shunt removes both"
     ),
     "remove_header_repeated_lines_on_response": (
         "Charles removes the first Set-Cookie and then Content-Length instead of the "
-        "second Set-Cookie (stale index); Alfândega removes both Set-Cookie lines"
+        "second Set-Cookie (stale index); Shunt removes both Set-Cookie lines"
     ),
 }
 

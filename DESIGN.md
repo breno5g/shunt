@@ -1,4 +1,4 @@
-# DESIGN.md · Alfândega
+# DESIGN.md · Shunt
 
 > Se este arquivo e o código discordarem, o código vale até a pessoa decidir. Anote o conflito em Perguntas em aberto.
 
@@ -21,13 +21,13 @@ ignora o sistema (barra de título, fontes e controles próprios).
 
 ## Marca
 Nada definido antes deste brief. O que existe no código: sete cores de marcação de linha
-(`alfandega/ui/app.py`, `HIGHLIGHT_HEX`) e as cores do gráfico de tempo (`alfandega/ui/chart.py`);
+(`shunt/ui/app.py`, `HIGHLIGHT_HEX`) e as cores do gráfico de tempo (`shunt/ui/chart.py`);
 o ícone do app é um genérico do sistema (`network-workgroup-symbolic`).
-Sistema de design: `alfandega/ui/style.css` (tokens e classes) sobre o libadwaita, que é a base.
+Sistema de design: `shunt/ui/style.css` (tokens e classes) sobre o libadwaita, que é a base.
 O guia, desenhado com os widgets do próprio app, abre com `.venv/bin/python design/guide.py`.
 As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python design/screens.py`.
 - Cor de destaque: uma só, verde-petróleo `#1a7a72`, nos dois temas. Vale dentro do app mesmo que o usuário tenha outra cor de destaque no sistema.
-- Ícone do app: um carimbo de inspeção, com o corpo no verde-petróleo da marca e a marca que ele deixa embaixo. Colorido (128 px, estilo GNOME) e simbólico, em `alfandega/ui/icons/hicolor/`, com o nome `io.github.alfandega`.
+- Ícone do app: um carimbo de inspeção, com o corpo no verde-petróleo da marca e a marca que ele deixa embaixo. Colorido (128 px, estilo GNOME) e simbólico, em `shunt/ui/icons/hicolor/`, com o nome `io.github.shunt`.
 - Fontes: as do sistema, nas classes do libadwaita. Mono só para o que veio do fio (detalhe, editores, comandos); a lista usa a fonte da interface.
 - Tema de alfândega (inspeção, liberado/retido): aparece no ícone e em detalhes, não em áreas grandes (assumido quanto à dose).
 
@@ -82,6 +82,7 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - 2026-11-19 — Auditoria de acessibilidade (leitor de tela pela AT-SPI, teclado, contraste WCAG, alto contraste, texto a 150%). Corrigido: nomes para a busca, as listas e o botão de gravar; marcação colorida dita também em texto; Shift+F10 e a tecla Menu abrem o menu de contexto; Tab entra e sai das listas (as setas andam entre as linhas) e não para em cada valor da Visão geral; colunas medidas na fonte em uso, não em pixels.
 - 2026-11-19 — Contraste: texto secundário em `.alf-secondary` (75%, 90% em alto contraste) em vez do `.dim-label` do libadwaita (55%), que ficava em 3,2:1 no tema claro; fundos das pílulas a 16%, das marcações a 24% e das ferramentas ligadas a 12%; faixas nas cores de texto (`--accent-color`, `--error-color`), porque o vermelho de fundo do tema escuro ficava abaixo de 3:1. O teste `tests/ui/test_contrast.py` recalcula tudo a partir do style.css.
 - 2026-11-19 — i18n com o gettext da biblioteca padrão: o português é o texto-fonte e o inglês a primeira tradução (`po/en.po`); a língua é a do sistema. A função se chama `tr`, não `_`, porque o código usa `_` como variável descartável. Valores que ficam salvos (cores de destaque, "nenhuma", o perfil personalizado, os títulos das colunas escondidas) continuam no original e só são traduzidos ao aparecer. Os logs ficam em português, para suporte. Com isso, os quatro pedidos de 2026-11-18 (estado escondido à vista, menus, acessibilidade, i18n) estão feitos.
+- 2026-12-08 — Renamed Alfândega → Shunt, as part of the Graticule app family (see ~/Development/projects/design-system/DESIGN.md).
 
 ## Perguntas em aberto
 - Até onde vai o tema de alfândega nos textos: os rótulos seguem técnicos, ou "liberado/retido" entra em algum lugar? (assumido: seguem técnicos)

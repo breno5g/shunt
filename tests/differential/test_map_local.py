@@ -4,8 +4,8 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import LocalMap, MapLocal, Settings
+from shunt.core.location import Location
+from shunt.core.settings import LocalMap, MapLocal, Settings
 
 from .harness import (
     Call,
@@ -22,7 +22,7 @@ from .harness import (
 
 # O Charles marca toda resposta do Map Local com o caminho do arquivo servido; um caso
 # próprio registra isso e os demais comparam o resto.
-served = ignoring("x-charles-map-local", "x-alfandega-map-local")
+served = ignoring("x-charles-map-local", "x-shunt-map-local")
 
 FILES = (
     ("public/app.json", b'{"local":true}'),
@@ -225,21 +225,21 @@ def _url(url: str, case_id: str) -> str:
     return f"http://{{a}}/{case_id}{url}" if url.startswith("/") else url
 
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {
     "case_insensitive_mapping": (
         "Deliberate: on Linux Charles does not find APP.JSON for app.json even with Case "
-        "sensitive off; Alfândega then looks the local file up ignoring case"
+        "sensitive off; Shunt then looks the local file up ignoring case"
     ),
     "single_file_headers_added_by_the_proxy": (
         "Deliberate: each proxy names its own header with the path of the file served "
-        "(X-Charles-Map-Local vs X-Alfandega-Map-Local)"
+        "(X-Charles-Map-Local vs X-Shunt-Map-Local)"
     ),
     "content_type_of_javascript": (
-        "Charles answers application/x-javascript for .js; Alfândega text/javascript"
+        "Charles answers application/x-javascript for .js; Shunt text/javascript"
     ),
     "content_type_of_double_extension": (
-        "Charles answers text/plain for .tar.gz; Alfândega application/x-tar"
+        "Charles answers text/plain for .tar.gz; Shunt application/x-tar"
     ),
 }
 

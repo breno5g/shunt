@@ -23,8 +23,8 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 
-from alfandega.core.settings import CertificateEntry, DnsSpoof, DnsSpoofing, Settings, Ssl
-from alfandega.proxy.certificates import (
+from shunt.core.settings import CertificateEntry, DnsSpoof, DnsSpoofing, Settings, Ssl
+from shunt.proxy.certificates import (
     CA_FILE,
     CertificateFile,
     ClientCertificates,
@@ -178,7 +178,7 @@ def _through_tls(
 
 @pytest.fixture(autouse=True)
 def private_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Os PKCS#12 abertos vão para o cache do Alfândega: nos testes, uma pasta temporária."""
+    """Os PKCS#12 abertos vão para o cache do Shunt: nos testes, uma pasta temporária."""
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache-xdg"))
 
 
@@ -276,7 +276,7 @@ class DescribeServerCertificateOptions:
         cache = tmp_path / "cache"
         entry = CertificateFile("seguro.test", str(pki.server_p12), PASSWORD)
         cached = Path(server_certificate_options([entry], cache)[0].split("=", 1)[1])
-        (cache / "do-usuario.pem").write_text("não é do Alfândega")
+        (cache / "do-usuario.pem").write_text("não é do Shunt")
         assert server_certificate_options([], cache) == []
         assert not cached.exists() and (cache / "do-usuario.pem").exists()
 
@@ -309,7 +309,7 @@ class DescribeServerCertificatesEndToEnd:
 
 
 def _set_client_certs_option(proxy: Proxy, path: Path) -> None:
-    """A opção do próprio mitmproxy (o Alfândega não a usa; só para ver quem vence)."""
+    """A opção do próprio mitmproxy (o Shunt não a usa; só para ver quem vence)."""
     options = proxy.engine._master.options
     proxy.engine._call(lambda: options.update(client_certs=str(path)))
 

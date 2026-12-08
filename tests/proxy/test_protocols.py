@@ -14,12 +14,12 @@ from google.protobuf import descriptor_pb2
 from wsproto import ConnectionType, WSConnection
 from wsproto.events import AcceptConnection, CloseConnection, Request, TextMessage
 
-from alfandega.core.amf import amf_tree
-from alfandega.core.body_tree import TreeNode
-from alfandega.core.location import Location
-from alfandega.core.settings import PortForward, Protobuf, ProtobufMapping, Settings
-from alfandega.core.settings import Proxy as ProxySettings
-from alfandega.proxy.protobuf_view import VIEW_NAME
+from shunt.core.amf import amf_tree
+from shunt.core.body_tree import TreeNode
+from shunt.core.location import Location
+from shunt.core.settings import PortForward, Protobuf, ProtobufMapping, Settings
+from shunt.core.settings import Proxy as ProxySettings
+from shunt.proxy.protobuf_view import VIEW_NAME
 
 from .conftest import Proxy, paths, wait, wait_paused
 

@@ -3,7 +3,7 @@ import gzip
 import pytest
 from mitmproxy.test import tflow, tutils
 
-from alfandega.proxy.message import (
+from shunt.proxy.message import (
     apply_request_text,
     apply_response_text,
     request_to_text,

@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from alfandega import headless
-from alfandega.core import paths
-from alfandega.core import settings as settings_store
-from alfandega.core.settings import RemoteControl, Settings
-from alfandega.proxy.remote_control import ACTION_HEADER, CONTROL_HOST
+from shunt import headless
+from shunt.core import paths
+from shunt.core import settings as settings_store
+from shunt.core.settings import RemoteControl, Settings
+from shunt.proxy.remote_control import ACTION_HEADER, CONTROL_HOST
 
 
 def _free_port() -> int:

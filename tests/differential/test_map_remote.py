@@ -4,8 +4,8 @@ from dataclasses import dataclass, replace
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import MapRemote, RemoteMap, Settings
+from shunt.core.location import Location
+from shunt.core.settings import MapRemote, RemoteMap, Settings
 
 from .harness import (
     Call,
@@ -220,11 +220,10 @@ def _url(url: str, case_id: str) -> str:
     return absolute.replace("{case}", case_id)
 
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {
     "directory_to_directory_with_star": (
-        "Charles keeps the destination's * literally (/v2/*users/7); Alfândega strips "
-        "it (/v2/users/7)"
+        "Charles keeps the destination's * literally (/v2/*users/7); Shunt strips it (/v2/users/7)"
     ),
 }
 

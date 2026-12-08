@@ -6,8 +6,8 @@ import pytest
 from mitmproxy import connection, http
 from mitmproxy.test import tutils
 
-from alfandega.core.location import Location
-from alfandega.core.settings import (
+from shunt.core.location import Location
+from shunt.core.settings import (
     DnsSpoof,
     DnsSpoofing,
     LocalMap,
@@ -23,10 +23,10 @@ from alfandega.core.settings import (
     Settings,
     Ssl,
 )
-from alfandega.proxy.client_process import process_of_local_port
-from alfandega.proxy.options import mitmproxy_options, proxy_modes
-from alfandega.proxy.rewrite import target_of
-from alfandega.proxy.tools import (
+from shunt.proxy.client_process import process_of_local_port
+from shunt.proxy.options import mitmproxy_options, proxy_modes
+from shunt.proxy.rewrite import target_of
+from shunt.proxy.tools import (
     Tools,
     local_file,
     map_remote,

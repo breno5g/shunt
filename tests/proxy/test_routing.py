@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.core.settings import (
+from shunt.core.settings import (
     DnsSpoof,
     DnsSpoofing,
     ExternalProxies,
@@ -19,9 +19,9 @@ from alfandega.core.settings import (
     Settings,
     Ssl,
 )
-from alfandega.core.settings import Proxy as ProxySettings
-from alfandega.proxy.routing import Routing, is_bypassed, validate
-from alfandega.proxy.upstream_relay import Route
+from shunt.core.settings import Proxy as ProxySettings
+from shunt.proxy.routing import Routing, is_bypassed, validate
+from shunt.proxy.upstream_relay import Route
 
 from . import test_upstream_relay as relay_lab
 from .conftest import Proxy, wait

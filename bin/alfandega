@@ -1,3 +1,0 @@
-#!/bin/sh
-# Abre o Alfândega usando o ambiente virtual do projeto.
-cd "$(dirname "$(readlink -f "$0")")/.." && exec .venv/bin/python -m alfandega "$@"

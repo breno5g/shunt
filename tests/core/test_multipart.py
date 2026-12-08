@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from alfandega.core.multipart import boundary_of, form_pairs, is_locked, with_form
+from shunt.core.multipart import boundary_of, form_pairs, is_locked, with_form
 
 CT = "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxk"
 B = "------WebKitFormBoundary7MA4YWxk"  # "--" + boundary, como aparece no corpo

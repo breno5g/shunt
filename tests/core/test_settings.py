@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
-from alfandega.core import settings as settings_store
-from alfandega.core.location import Location, Target
-from alfandega.core.settings import (
+from shunt.core import settings as settings_store
+from shunt.core.location import Location, Target
+from shunt.core.settings import (
     CUSTOM_PRESET,
     Advanced,
     Breakpoint,

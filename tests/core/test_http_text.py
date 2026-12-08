@@ -1,7 +1,7 @@
 import pytest
 
-from alfandega.core import http_text
-from alfandega.core.http_text import MessageText
+from shunt.core import http_text
+from shunt.core.http_text import MessageText
 
 REQUEST = (
     "POST https://site.com/login?next=%2Fhome&x=1 HTTP/1.1\n"

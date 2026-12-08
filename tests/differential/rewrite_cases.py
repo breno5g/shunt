@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from alfandega.core.location import Location
-from alfandega.core.settings import Rewrite, RewriteRule, RewriteSet, Settings
+from shunt.core.location import Location
+from shunt.core.settings import Rewrite, RewriteRule, RewriteSet, Settings
 
 from .harness import Call, Case, Env, Scenario, View, observable
 

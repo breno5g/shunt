@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Alfândega
-Comment=Proxy de depuração HTTP/HTTPS
-Exec=alfandega
-Icon=io.github.alfandega
-Terminal=false
-Categories=Development;Network;
-StartupWMClass=io.github.alfandega

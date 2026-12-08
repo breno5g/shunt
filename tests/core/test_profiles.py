@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.core import profiles
-from alfandega.core.settings import Scope, Settings
+from shunt.core import profiles
+from shunt.core.settings import Scope, Settings
 
 WORK = Settings(no_caching=Scope(enabled=True))
 

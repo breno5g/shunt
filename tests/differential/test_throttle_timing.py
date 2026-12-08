@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.core.settings import NetworkProfile, Settings, Throttle
+from shunt.core.settings import NetworkProfile, Settings, Throttle
 
 from ..proxy.conftest import Proxy
 from .harness import Charles, Lab, requires_charles
@@ -65,12 +65,12 @@ def timings(lab: Lab, origin: str, tmp_path_factory: pytest.TempPathFactory) -> 
         settings = Settings(throttle=Throttle(enabled=True, custom=profile))
         size = 20 if name == "latencia" else 30000
         url = f"http://{origin}/{size}"
-        alfandega = Proxy()
+        shunt = Proxy()
         try:
-            alfandega.engine.apply_settings(settings)
-            ours = _seconds(alfandega.port, url)
+            shunt.engine.apply_settings(settings)
+            ours = _seconds(shunt.port, url)
         finally:
-            alfandega.engine.stop()
+            shunt.engine.stop()
         workdir: Path = tmp_path_factory.mktemp(f"throttle-{name}")
         charles = Charles(lab.binary, lab.base_config, workdir, settings)
         try:

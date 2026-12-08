@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import Rewrite, RewriteRule, RewriteSet, Settings
+from shunt.core.location import Location
+from shunt.core.settings import Rewrite, RewriteRule, RewriteSet, Settings
 
 from .harness import Call, Case, Env, Lab, Scenario, assert_same, request_header, requires_charles
 
@@ -180,7 +180,7 @@ def _settings(env: Env) -> Settings:
     return Settings(rewrite=Rewrite(sets=sets))
 
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {}
 
 SCENARIO = Scenario(

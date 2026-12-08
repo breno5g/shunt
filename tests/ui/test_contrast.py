@@ -1,4 +1,4 @@
-"""Contraste (WCAG 2.1) das cores próprias do Alfândega, nos dois temas.
+"""Contraste (WCAG 2.1) das cores próprias do Shunt, nos dois temas.
 
 As porcentagens vêm do style.css; as cores de base são as do libadwaita (1.6 a 1.9),
 compostas como o GTK as desenha. Mínimos: 4,5:1 para texto, 3:1 para faixas e ícones.
@@ -9,11 +9,11 @@ import re
 
 import pytest
 
-from alfandega.core.settings import HIGHLIGHT_COLORS
+from shunt.core.settings import HIGHLIGHT_COLORS
 
 pytest.importorskip("gi")
 
-from alfandega.ui.app import STYLE_FILE
+from shunt.ui.app import STYLE_FILE
 
 RGB = tuple[float, float, float]
 STYLE = STYLE_FILE.read_text()

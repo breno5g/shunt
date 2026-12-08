@@ -1,7 +1,7 @@
 """Relé do proxy externo de ponta a ponta: clientes reais -> relé -> proxies e servidores locais.
 
 O proxy NTLM daqui confere a mensagem tipo 3 com as fórmulas de [MS-NLMP] 3.3.2 escritas à parte
-e o hash NT publicado na especificação, sem usar alfandega.core.ntlm.
+e o hash NT publicado na especificação, sem usar shunt.core.ntlm.
 """
 
 import asyncio
@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from alfandega.proxy.upstream_relay import Relay, Route
+from shunt.proxy.upstream_relay import Relay, Route
 
 # NTOWFv1("Password") publicado em [MS-NLMP] §4.2.2.1.2: o proxy NTLM não depende do nosso MD4.
 NT_HASH = bytes.fromhex("a4f49c406510bdcab6824ee7c30fd852")

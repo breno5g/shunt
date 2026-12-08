@@ -1,10 +1,10 @@
-"""Guia de design do Alfândega: fundações e componentes, desenhados com os widgets do app.
+"""Guia de design do Shunt: fundações e componentes, desenhados com os widgets do app.
 
     .venv/bin/python design/guide.py                 # abre o guia
     .venv/bin/python design/guide.py --dark          # força o tema escuro (ou --light)
     .venv/bin/python design/guide.py --shot PASTA    # grava um PNG por seção e sai
 
-Os tokens e as classes vêm de alfandega/ui/style.css, e os componentes são os do app
+Os tokens e as classes vêm de shunt/ui/style.css, e os componentes são os do app
 (FlowBrowser, TimelineChart), não cópias: o que aparece aqui é o que o app desenha.
 """
 
@@ -20,12 +20,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from alfandega.core.settings import HIGHLIGHT_COLORS as MARKS  # noqa: E402
-from alfandega.proxy.engine import FlowRow  # noqa: E402
-from alfandega.ui.app import STYLE_FILE  # noqa: E402
-from alfandega.ui.chart import TimelineChart  # noqa: E402
-from alfandega.ui.flows import FlowBrowser, tone_of  # noqa: E402
-from alfandega.ui.window import EmptyState  # noqa: E402
+from shunt.core.settings import HIGHLIGHT_COLORS as MARKS  # noqa: E402
+from shunt.proxy.engine import FlowRow  # noqa: E402
+from shunt.ui.app import STYLE_FILE  # noqa: E402
+from shunt.ui.chart import TimelineChart  # noqa: E402
+from shunt.ui.flows import FlowBrowser, tone_of  # noqa: E402
+from shunt.ui.window import EmptyState  # noqa: E402
 
 GUIDE_CSS = """
 .guide-section { background-color: var(--window-bg-color); padding: 24px; }
@@ -786,7 +786,7 @@ INDEX = [
     (
         "Ícone do app",
         "Guia › Estado vazio (simbólico)",
-        "alfandega/ui/icons/hicolor · window.py use_app_icons",
+        "shunt/ui/icons/hicolor · window.py use_app_icons",
         "pronto: carimbo, colorido e simbólico",
     ),
 ]
@@ -854,7 +854,7 @@ def main() -> None:
     args = sys.argv[1:]
     shot = Path(args[args.index("--shot") + 1]) if "--shot" in args else None
     dark = "--dark" in args
-    app = Adw.Application(application_id="io.github.alfandega.Guide")
+    app = Adw.Application(application_id="io.github.shunt.Guide")
 
     def activate(app: Adw.Application) -> None:
         if dark or "--light" in args:
@@ -884,9 +884,7 @@ def main() -> None:
         layout = Adw.ToolbarView(
             content=Gtk.ScrolledWindow(child=page, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
         )
-        title = Adw.WindowTitle(
-            title="Alfândega · guia de design", subtitle="Fundações e componentes"
-        )
+        title = Adw.WindowTitle(title="Shunt · guia de design", subtitle="Fundações e componentes")
         layout.add_top_bar(Adw.HeaderBar(title_widget=title))
         window = Adw.ApplicationWindow(
             application=app, content=layout, default_width=1240, default_height=900

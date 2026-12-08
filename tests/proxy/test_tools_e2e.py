@@ -12,8 +12,8 @@ from typing import ClassVar, cast
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import (
+from shunt.core.location import Location
+from shunt.core.settings import (
     Advanced,
     Breakpoint,
     Breakpoints,
@@ -37,10 +37,10 @@ from alfandega.core.settings import (
     Ssl,
     View,
 )
-from alfandega.core.settings import (
+from shunt.core.settings import (
     Proxy as ProxySettings,
 )
-from alfandega.proxy import tools as tools_module
+from shunt.proxy import tools as tools_module
 
 from .conftest import Origin, Proxy, paths, wait, wait_paused
 

@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.core.location import location_of_url
-from alfandega.core.settings import Breakpoint, Breakpoints, Settings
-from alfandega.proxy.engine import Engine
+from shunt.core.location import location_of_url
+from shunt.core.settings import Breakpoint, Breakpoints, Settings
+from shunt.proxy.engine import Engine
 
 from .conftest import Origin, Proxy, paths, wait, wait_paused
 

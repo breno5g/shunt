@@ -510,24 +510,24 @@ REMOVE_QUERY = (
     ),
 )
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {
     "host_header_keeps_the_port_after_host_rule": (
         "Charles sends Host without the port after a Host rule ('two.localhost'); "
-        "Alfândega keeps the non-default port ('two.localhost:PORT')"
+        "Shunt keeps the non-default port ('two.localhost:PORT')"
     ),
     "url_rule_keeps_the_port_in_host_header": (
-        "Charles sends Host without the port after a URL rule ('127.0.0.1'); Alfândega "
+        "Charles sends Host without the port after a URL rule ('127.0.0.1'); Shunt "
         "keeps the non-default port ('127.0.0.1:PORT')"
     ),
     "modify_query_param_by_value_only": (
         "Charles drops the connection (NullPointerException in its Rewrite tool) when "
-        "both the match name and the new name are blank; Alfândega rewrites every "
+        "both the match name and the new name are blank; Shunt rewrites every "
         "parameter whose value matches"
     ),
     "remove_query_param_repeated": (
         "Charles drops the connection (IndexOutOfBoundsException in its Rewrite tool) "
-        "or removes the wrong parameter when two parameters match; Alfândega removes "
+        "or removes the wrong parameter when two parameters match; Shunt removes "
         "both"
     ),
 }

@@ -4,9 +4,9 @@ import pytest
 from mitmproxy import http
 from mitmproxy.test import tflow
 
-from alfandega.core.location import Location
-from alfandega.core.settings import Rewrite, RewriteRule, RewriteSet
-from alfandega.proxy.rewrite import (
+from shunt.core.location import Location
+from shunt.core.settings import Rewrite, RewriteRule, RewriteSet
+from shunt.proxy.rewrite import (
     apply_rule,
     replace_value,
     rewrite_indexed,

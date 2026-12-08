@@ -1,4 +1,4 @@
-"""Testes diferenciais: a mesma requisição passa pelo Charles e pelo Alfândega.
+"""Testes diferenciais: a mesma requisição passa pelo Charles e pelo Shunt.
 
 Só rodam com CHARLES_BIN e CHARLES_BASE_CONFIG definidos (veja conftest.py).
 """

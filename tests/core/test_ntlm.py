@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from ldap3.utils import ntlm as ldap3_ntlm
 
-from alfandega.core import ntlm
+from shunt.core import ntlm
 
 RFC_1320 = [
     (b"", "31d6cfe0d16ae931b73c59d7e0c089c0"),

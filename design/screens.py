@@ -22,8 +22,8 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-SANDBOX = Path(tempfile.mkdtemp(prefix="alfandega-design-"))
-os.environ["ALFANDEGA_CONFIG"] = str(SANDBOX / "config.json")
+SANDBOX = Path(tempfile.mkdtemp(prefix="shunt-design-"))
+os.environ["SHUNT_CONFIG"] = str(SANDBOX / "config.json")
 os.environ["XDG_STATE_HOME"] = str(SANDBOX)
 os.environ["XDG_CONFIG_HOME"] = str(SANDBOX)  # os perfis de verdade ficam fora disto
 if "--high-contrast" in sys.argv:
@@ -38,11 +38,11 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from guide import flow  # noqa: E402
 
-from alfandega.observability import RecentProblems  # noqa: E402
-from alfandega.proxy.engine import FlowDetail, FlowRow  # noqa: E402
-from alfandega.ui import app as app_module  # noqa: E402
-from alfandega.ui import window as window_module  # noqa: E402
-from alfandega.ui.window import Window  # noqa: E402
+from shunt.observability import RecentProblems  # noqa: E402
+from shunt.proxy.engine import FlowDetail, FlowRow  # noqa: E402
+from shunt.ui import app as app_module  # noqa: E402
+from shunt.ui import window as window_module  # noqa: E402
+from shunt.ui.window import Window  # noqa: E402
 
 # número · estado → o que a prancha mostra (a ordem é a do catálogo de estados)
 STATES = {
@@ -213,9 +213,9 @@ def seed(window: Window, state: str) -> None:
 
 def open_dialog(window: Window, state: str) -> None:
     """Os diálogos, com as configurações cheias dos testes como dados bagunçados."""
-    from alfandega.core import profiles
-    from alfandega.ui.forms import ItemList
-    from alfandega.ui.settings_dialog import open_settings
+    from shunt.core import profiles
+    from shunt.ui.forms import ItemList
+    from shunt.ui.settings_dialog import open_settings
     from tests.core.test_settings import FULL
 
     def widgets(root: Gtk.Widget, kind: type) -> list[Gtk.Widget]:
@@ -253,7 +253,7 @@ def open_dialog(window: Window, state: str) -> None:
         window.recent_problems.entries.extend(
             [
                 "19:02:11 AVISO pagamentos.exemplo.com recusou o certificado do proxy",
-                "19:04:37 ERRO  Não consegui salvar /home/voce/.config/alfandega/config.json: "
+                "19:04:37 ERRO  Não consegui salvar /home/voce/.config/shunt/config.json: "
                 "[Errno 28] Não há espaço disponível no dispositivo",
             ]
         )
@@ -265,7 +265,7 @@ def show(state: str, shot: Path | None) -> None:
     with socket.create_server(("127.0.0.1", 0)) as probe:
         port = probe.getsockname()[1]
     flags = Gio.ApplicationFlags.NON_UNIQUE
-    app = Adw.Application(application_id="io.github.alfandega.Screens", flags=flags)
+    app = Adw.Application(application_id="io.github.shunt.Screens", flags=flags)
 
     def activate(app: Adw.Application) -> None:
         if "--dark" in sys.argv or "--light" in sys.argv:
@@ -277,7 +277,7 @@ def show(state: str, shot: Path | None) -> None:
             settings = Gtk.Settings.get_default()
             if settings is not None:
                 settings.props.gtk_xft_dpi = int(96 * 1.5 * 1024)
-        window = Window(app, "127.0.0.1", port, RecentProblems(), SANDBOX / "alfandega.log")
+        window = Window(app, "127.0.0.1", port, RecentProblems(), SANDBOX / "shunt.log")
         if os.environ.get("ALF_DEBUG"):
             manager = Adw.StyleManager.get_default()
             print(

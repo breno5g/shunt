@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from alfandega.core import amf, body_tree
-from alfandega.core.amf import AmfField, amf_fields, amf_tree, amf_with_fields
-from alfandega.core.body_tree import TreeNode
+from shunt.core import amf, body_tree
+from shunt.core.amf import AmfField, amf_fields, amf_tree, amf_with_fields
+from shunt.core.body_tree import TreeNode
 
 ARRAY_COLLECTION = "flex.messaging.io.ArrayCollection"
 EXTERNALIZABLE = "classe externalizável: o conteúdo tem formato próprio; não pode ser exibido"

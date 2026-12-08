@@ -2,8 +2,8 @@
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import DnsSpoof, DnsSpoofing, Scope, Settings
+from shunt.core.location import Location
+from shunt.core.settings import DnsSpoof, DnsSpoofing, Scope, Settings
 
 from .harness import (
     Call,
@@ -49,10 +49,10 @@ def calls(path: str) -> tuple[Call, ...]:
     )
 
 
-# O que o Charles faz vs o que o Alfândega faz (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz (viram xfail estrito).
 GATEWAY_ERROR = (
     "Charles answers 503 with its error page when the host does not resolve; "
-    "Alfândega answers 502 Bad Gateway"
+    "Shunt answers 502 Bad Gateway"
 )
 
 

@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.i18n import DOMAIN, LOCALE_DIRECTORY
+from shunt.i18n import DOMAIN, LOCALE_DIRECTORY
 
-PACKAGE = Path(__file__).resolve().parents[1] / "alfandega"
+PACKAGE = Path(__file__).resolve().parents[1] / "shunt"
 FIELDS = re.compile(r"(?<!\{)\{[^{}]*\}(?!\})")
 
 
@@ -56,7 +56,7 @@ def test_translations_keep_the_placeholders(english: gettext.GNUTranslations) ->
 
 def test_the_interface_follows_the_system_language() -> None:
     """Com o sistema em inglês, a interface sai em inglês; sem tradução, em português."""
-    script = "from alfandega.ui.flows import SEARCH_PLACEHOLDER; print(SEARCH_PLACEHOLDER)"
+    script = "from shunt.ui.flows import SEARCH_PLACEHOLDER; print(SEARCH_PLACEHOLDER)"
 
     def shown(language: str) -> str:
         environment = os.environ | {"LANGUAGE": language, "LC_ALL": "", "LANG": "C.UTF-8"}

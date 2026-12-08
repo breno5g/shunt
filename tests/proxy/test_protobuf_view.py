@@ -4,7 +4,7 @@ import pytest
 from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 from google.protobuf.internal.encoder import _VarintBytes  # type: ignore[attr-defined]
 
-from alfandega.proxy.protobuf_view import content_type_parameters, encode, render
+from shunt.proxy.protobuf_view import content_type_parameters, encode, render
 
 
 def _descriptor_set() -> descriptor_pb2.FileDescriptorSet:

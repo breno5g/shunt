@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from alfandega import __version__, cli
-from alfandega.core import paths
+from shunt import __version__, cli
+from shunt.core import paths
 
 DATA = Path(__file__).parent / "data" / "charles"
 
@@ -29,7 +29,7 @@ class DescribeConvert:
         source = tmp_path / "lixo.chlsj"
         source.write_text("não é uma sessão")
         assert cli.main(["convert", str(source), str(tmp_path / "x.har")]) == 1
-        assert "alfandega:" in capsys.readouterr().err
+        assert "shunt:" in capsys.readouterr().err
         assert not (tmp_path / "x.har").exists()
 
 
@@ -38,14 +38,14 @@ class DescribeOptions:
         with pytest.raises(SystemExit) as exit_info:
             cli.main(["--version"])
         assert exit_info.value.code == 0
-        assert capsys.readouterr().out.strip() == f"alfandega {__version__}"
+        assert capsys.readouterr().out.strip() == f"shunt {__version__}"
 
     def test_config_option_replaces_the_configuration_file(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
-        monkeypatch.delenv("ALFANDEGA_CONFIG", raising=False)
+        monkeypatch.delenv("SHUNT_CONFIG", raising=False)
         default = paths.config_file()
-        monkeypatch.setenv("ALFANDEGA_CONFIG", str(tmp_path / "outra.json"))
+        monkeypatch.setenv("SHUNT_CONFIG", str(tmp_path / "outra.json"))
         assert paths.config_file() == tmp_path / "outra.json" != default
 
 
@@ -68,7 +68,7 @@ class DescribeSslExport:
         self, home: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         assert cli.main(["ssl", "export", str(home / "ca.p12")]) == 1
-        assert "alfandega:" in capsys.readouterr().err
+        assert "shunt:" in capsys.readouterr().err
 
 
 def test_converts_to_a_charles_format(tmp_path: Path) -> None:

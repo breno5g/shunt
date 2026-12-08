@@ -22,13 +22,13 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from google.protobuf import descriptor_pb2  # noqa: E402
 
-from alfandega.core.location import Location  # noqa: E402
-from alfandega.core.settings import AutoSave, Highlight, Protobuf, Settings, View  # noqa: E402
-from alfandega.observability import RecentProblems  # noqa: E402
-from alfandega.ui import window as window_module  # noqa: E402
-from alfandega.ui.detail import TREE_VIEW  # noqa: E402
-from alfandega.ui.forms import dataclass_form  # noqa: E402
-from alfandega.ui.window import Window  # noqa: E402
+from shunt.core.location import Location  # noqa: E402
+from shunt.core.settings import AutoSave, Highlight, Protobuf, Settings, View  # noqa: E402
+from shunt.observability import RecentProblems  # noqa: E402
+from shunt.ui import window as window_module  # noqa: E402
+from shunt.ui.detail import TREE_VIEW  # noqa: E402
+from shunt.ui.forms import dataclass_form  # noqa: E402
+from shunt.ui.window import Window  # noqa: E402
 
 from ..core.test_settings import FULL  # noqa: E402
 
@@ -109,7 +109,7 @@ def _drive(
         proxy_port = probe.getsockname()[1]
     failure: list[BaseException] = []
     app = Adw.Application(
-        application_id="io.github.alfandega.Tests", flags=Gio.ApplicationFlags.NON_UNIQUE
+        application_id="io.github.shunt.Tests", flags=Gio.ApplicationFlags.NON_UNIQUE
     )
 
     def activate(app: Adw.Application) -> None:
@@ -118,7 +118,7 @@ def _drive(
             "127.0.0.1",
             proxy_port,
             RecentProblems(),
-            tmp_path / "alfandega.log",
+            tmp_path / "shunt.log",
             session_file,
             start_throttling,
         )
@@ -401,7 +401,7 @@ def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
         assert win.auto_save_timer != 0
         win._auto_save()
         yield
-        assert len(list((tmp_path / "auto").glob("alfandega-*.har"))) == 1
+        assert len(list((tmp_path / "auto").glob("shunt-*.har"))) == 1
         assert len(browser.items) == 0
 
     _drive(steps, tmp_path)

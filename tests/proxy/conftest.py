@@ -10,7 +10,7 @@ from typing import ClassVar
 
 import pytest
 
-from alfandega.proxy.engine import Engine, FlowRow
+from shunt.proxy.engine import Engine, FlowRow
 
 
 @dataclass

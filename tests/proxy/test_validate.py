@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from alfandega.proxy import validate as validate_module
-from alfandega.proxy.validate import ValidationMessage, validate
+from shunt.proxy import validate as validate_module
+from shunt.proxy.validate import ValidationMessage, validate
 
 HTML = "<!DOCTYPE html><title>é</title><p>".encode()
 
@@ -100,7 +100,7 @@ class DescribeTheRequest:
     def test_identifies_itself_with_a_generic_user_agent_only(self, validator: Canned) -> None:
         validate(HTML, "text/html", validator.url)
         headers = validator.received[0].headers
-        assert headers["user-agent"] == "alfandega-validate"
+        assert headers["user-agent"] == "shunt-validate"
         assert not {"cookie", "authorization", "referer", "from"} & headers.keys()
 
     def test_replaces_the_query_of_the_endpoint(self, validator: Canned) -> None:

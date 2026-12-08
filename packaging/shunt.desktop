@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shunt
+Comment=Proxy de depuração HTTP/HTTPS
+Exec=shunt
+Icon=io.github.shunt
+Terminal=false
+Categories=Development;Network;
+StartupWMClass=io.github.shunt

@@ -2,8 +2,8 @@
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import (
+from shunt.core.location import Location
+from shunt.core.settings import (
     HostFilter,
     LocalMap,
     MapLocal,
@@ -27,7 +27,7 @@ from .harness import (
     routing,
 )
 
-served = ignoring("x-charles-map-local", "x-alfandega-map-local")
+served = ignoring("x-charles-map-local", "x-shunt-map-local")
 
 
 def marking(path: str, name: str) -> RewriteSet:
@@ -83,7 +83,7 @@ def _settings(env: Env) -> Settings:
     )
 
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {}
 
 SCENARIO = Scenario(

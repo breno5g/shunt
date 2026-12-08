@@ -2,8 +2,8 @@
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import RewriteRule, RewriteSet
+from shunt.core.location import Location
+from shunt.core.settings import RewriteRule, RewriteSet
 
 from .harness import Call, Lab, Reply, assert_same, requires_charles
 from .rewrite_cases import RuleCase, get, on_response, rewrite_scenario, rule
@@ -377,11 +377,11 @@ SETS = (
     ),
 )
 
-# O que o Charles faz vs o que o Alfândega faz, caso a caso (viram xfail estrito).
+# O que o Charles faz vs o que o Shunt faz, caso a caso (viram xfail estrito).
 KNOWN_DIFFERENCES = {
     "status_blank_match_new_code_only": (
         "Charles ignores a replacement that is only a code ('404' leaves 200 OK); "
-        "Alfândega sets 404 with an empty reason"
+        "Shunt sets 404 with an empty reason"
     ),
 }
 

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.proxy import gist
-from alfandega.proxy.gist import publish
+from shunt.proxy import gist
+from shunt.proxy.gist import publish
 
 URL = "https://gist.github.com/ana/0123456789abcdef"
 

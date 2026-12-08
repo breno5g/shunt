@@ -1,8 +1,8 @@
 import pytest
 from gi.repository import Gio
 
-from alfandega import system_proxy
-from alfandega.system_proxy import SCHEMA, SystemProxy
+from shunt import system_proxy
+from shunt.system_proxy import SCHEMA, SystemProxy
 
 pytestmark = pytest.mark.skipif(
     not system_proxy.is_available(), reason="esquema de proxy do GNOME ausente"

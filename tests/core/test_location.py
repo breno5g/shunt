@@ -1,6 +1,6 @@
 import pytest
 
-from alfandega.core.location import (
+from shunt.core.location import (
     Location,
     Target,
     any_matches,

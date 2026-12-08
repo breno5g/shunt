@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from alfandega.core import body_tree
-from alfandega.core.body_tree import TreeNode, json_tree, xml_tree
+from shunt.core import body_tree
+from shunt.core.body_tree import TreeNode, json_tree, xml_tree
 
 
 def _leaf(name: str, value: str) -> TreeNode:

@@ -1,4 +1,4 @@
-"""Bancada diferencial: cliente -> (Charles | Alfândega) -> servidores de origem locais.
+"""Bancada diferencial: cliente -> (Charles | Shunt) -> servidores de origem locais.
 
 Cada `Scenario` é uma configuração (`Settings`) mais uma lista de casos. O Charles leva
 segundos para subir, então um cenário inteiro roda numa única subida: os casos se isolam
@@ -25,7 +25,7 @@ from typing import Any
 
 import pytest
 
-from alfandega.core.settings import Settings
+from shunt.core.settings import Settings
 from tests.proxy.conftest import Origin, Proxy
 
 from .charles_config import scenario_config
@@ -215,7 +215,7 @@ class Case:
     id: str
     calls: tuple[Call, ...]
     differs: str = ""
-    """Preenchido quando os dois proxies divergem: o que o Charles faz vs o Alfândega."""
+    """Preenchido quando os dois proxies divergem: o que o Charles faz vs o Shunt."""
     view: View = observable
 
 
@@ -407,7 +407,7 @@ class Outcome:
     """As trocas de um caso (uma por Call) em cada proxy."""
 
     charles: tuple[Exchange, ...]
-    alfandega: tuple[Exchange, ...]
+    shunt: tuple[Exchange, ...]
 
 
 @dataclass
@@ -441,19 +441,19 @@ class Lab:
                     for case in scenario.cases
                 }
 
-            alfandega = Proxy()
+            shunt = Proxy()
             try:
-                alfandega.engine.apply_settings(settings)
-                through_alfandega = exchanges(alfandega.port)
+                shunt.engine.apply_settings(settings)
+                through_shunt = exchanges(shunt.port)
             finally:
-                alfandega.engine.stop()
+                shunt.engine.stop()
             charles = Charles(self.binary, self.base_config, workdir, settings)
             try:
                 through_charles = exchanges(charles.port)
             finally:
                 charles.stop()
         return {
-            case.id: Outcome(through_charles[case.id], through_alfandega[case.id])
+            case.id: Outcome(through_charles[case.id], through_shunt[case.id])
             for case in scenario.cases
         }
 
@@ -476,4 +476,4 @@ def views(scenario: Scenario, case_id: str, exchanges: tuple[Exchange, ...]) -> 
 def assert_same(lab: Lab, scenario: Scenario, case_id: str) -> None:
     """Os dois proxies produziram o mesmo resultado observável neste caso."""
     outcome = lab.run(scenario)[case_id]
-    assert views(scenario, case_id, outcome.alfandega) == views(scenario, case_id, outcome.charles)
+    assert views(scenario, case_id, outcome.shunt) == views(scenario, case_id, outcome.charles)

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from alfandega.core.settings import (
+from shunt.core.settings import (
     ExternalProxies,
     ExternalProxy,
     Recording,
@@ -24,9 +24,9 @@ from alfandega.core.settings import (
     View,
     ViewerMapping,
 )
-from alfandega.core.settings import Proxy as ProxySettings
-from alfandega.proxy.engine import Engine
-from alfandega.proxy.remote_control import ACTION_HEADER, CONTROL_HOST
+from shunt.core.settings import Proxy as ProxySettings
+from shunt.proxy.engine import Engine
+from shunt.proxy.remote_control import ACTION_HEADER, CONTROL_HOST
 
 from .conftest import Origin, Proxy, paths, wait, wait_paused
 

@@ -2,8 +2,8 @@
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import HostFilter, Settings
+from shunt.core.location import Location
+from shunt.core.settings import HostFilter, Settings
 
 from .harness import Call, Case, Lab, Scenario, assert_same, observable, requires_charles, routing
 
@@ -98,12 +98,12 @@ def allow_scenario(name: str, drop: bool) -> Scenario:
     return Scenario(name, lambda _env: settings, allow_cases(name.replace("-", "_")))
 
 
-# O que o Charles faz vs o que o Alfândega faz (vira xfail estrito).
+# O que o Charles faz vs o que o Shunt faz (vira xfail estrito).
 FORBIDDEN_PAGE = (
     "Charles answers with its HTML 'Charles Error Report' page "
     "(text/html;charset=ISO-8859-1, Cache-Control: "
-    "must-revalidate,no-cache,no-store); Alfândega with text/plain 'Bloqueado pelo "
-    "Alfândega'"
+    "must-revalidate,no-cache,no-store); Shunt with text/plain 'Bloqueado pelo "
+    "Shunt'"
 )
 
 BLOCK_403 = block_scenario("block-403", drop=False).differing(

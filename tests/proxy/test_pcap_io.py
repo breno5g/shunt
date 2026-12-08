@@ -25,8 +25,8 @@ import pytest
 from mitmproxy import http
 from mitmproxy import io as flow_io
 
-from alfandega.proxy import charles_io, pcap_io
-from alfandega.proxy.pcap_io import load
+from shunt.proxy import charles_io, pcap_io
+from shunt.proxy.pcap_io import load
 
 CHARLES = os.environ.get("CHARLES_BIN")
 DATA = Path(__file__).parent.parent / "data" / "pcap"

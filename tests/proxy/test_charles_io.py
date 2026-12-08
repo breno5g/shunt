@@ -24,8 +24,8 @@ from mitmproxy import http
 from mitmproxy import io as flow_io
 from mitmproxy.test import tflow
 
-from alfandega.proxy import charles_io
-from alfandega.proxy.charles_io import CSV_COLUMNS, export_csv, load
+from shunt.proxy import charles_io
+from shunt.proxy.charles_io import CSV_COLUMNS, export_csv, load
 
 DATA = Path(__file__).parent.parent / "data" / "charles"
 CHARLES = os.environ.get("CHARLES_BIN") or shutil.which("charles")

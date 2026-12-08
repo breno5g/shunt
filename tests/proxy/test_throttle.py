@@ -11,9 +11,9 @@ from typing import Any, ClassVar
 
 import pytest
 
-from alfandega.core.location import Location
-from alfandega.core.settings import NetworkProfile, Settings, Throttle
-from alfandega.proxy.throttle import (
+from shunt.core.location import Location
+from shunt.core.settings import NetworkProfile, Settings, Throttle
+from shunt.proxy.throttle import (
     HIGH_WATER_BYTES,
     Pace,
     PacedWriter,

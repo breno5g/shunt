@@ -4,10 +4,10 @@ import pytest
 
 pytest.importorskip("gi")
 
-from alfandega.core.settings import HIGHLIGHT_COLORS
-from alfandega.ui.app import STYLE_FILE
-from alfandega.ui.flows import FlowBrowser, row_classes, tone_of
-from alfandega.ui.window import APP_ICON, ICONS_DIRECTORY
+from shunt.core.settings import HIGHLIGHT_COLORS
+from shunt.ui.app import STYLE_FILE
+from shunt.ui.flows import FlowBrowser, row_classes, tone_of
+from shunt.ui.window import APP_ICON, ICONS_DIRECTORY
 
 from .test_chart import _row
 
@@ -68,7 +68,7 @@ def test_every_highlight_colour_has_a_mark_style() -> None:
 
 
 def test_the_desktop_entry_names_an_icon_the_app_ships() -> None:
-    entry = (STYLE_FILE.parents[2] / "packaging" / "alfandega.desktop").read_text()
+    entry = (STYLE_FILE.parents[2] / "packaging" / "shunt.desktop").read_text()
     assert f"Icon={APP_ICON}\n" in entry and f"StartupWMClass={APP_ICON}\n" in entry
     assert (ICONS_DIRECTORY / "hicolor/scalable/apps" / f"{APP_ICON}.svg").is_file()
     assert (ICONS_DIRECTORY / "hicolor/symbolic/apps" / f"{APP_ICON}-symbolic.svg").is_file()

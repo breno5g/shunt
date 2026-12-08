@@ -1,4 +1,4 @@
-"""Traduz `Settings` do Alfândega para a configuração XML (XStream) do Charles 4.6.
+"""Traduz `Settings` do Shunt para a configuração XML (XStream) do Charles 4.6.
 
 Só as ferramentas comparadas são traduzidas; todas as outras ficam desligadas. O arquivo
 base (cópia do ~/.charles.config do usuário) entra só como texto: nada dele é impresso.
@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from xml.etree import ElementTree as ET
 
-from alfandega.core.location import Location
-from alfandega.core.settings import HostFilter, RewriteRule, Scope, Settings
+from shunt.core.location import Location
+from shunt.core.settings import HostFilter, RewriteRule, Scope, Settings
 
 RULE_TYPES = {
     "Add Header": 1,
@@ -193,10 +193,10 @@ UNLIMITED_KBPS = 10_000_000
 
 
 def _throttling(root: ET.Element, settings: Settings) -> None:
-    """O perfil de rede do Alfândega nos campos do Throttle do Charles (sem lista de hosts)."""
+    """O perfil de rede do Shunt nos campos do Throttle do Charles (sem lista de hosts)."""
     profile = settings.throttle.profile()
     for tag, value in (
-        # No Alfândega 0 é "sem limite"; no Charles seria banda zero (nada passa).
+        # No Shunt 0 é "sem limite"; no Charles seria banda zero (nada passa).
         ("bandwidthDown", float(profile.download_kbps or UNLIMITED_KBPS)),
         ("bandwidthUp", float(profile.upload_kbps or UNLIMITED_KBPS)),
         ("utilisationDown", profile.utilisation_down_percent),

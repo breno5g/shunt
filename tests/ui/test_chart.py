@@ -2,8 +2,8 @@ import pytest
 
 pytest.importorskip("gi")
 
-from alfandega.proxy.engine import FlowRow
-from alfandega.ui.chart import bar_span
+from shunt.proxy.engine import FlowRow
+from shunt.ui.chart import bar_span
 
 
 def _row(started: float, duration_ms: int | None) -> FlowRow:

@@ -19,8 +19,8 @@ from typing import Any
 import pytest
 from mitmproxy import connection, flow, http
 
-from alfandega.proxy import charles_io
-from alfandega.proxy.charles_export import save
+from shunt.proxy import charles_io
+from shunt.proxy.charles_export import save
 
 DATA = Path(__file__).parent.parent / "data" / "charles"
 CHARLES = os.environ.get("CHARLES_BIN")
