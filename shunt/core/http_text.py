@@ -45,12 +45,6 @@ STATUS_HINTS = {
 }
 
 
-def status_line(code: int, reason: str) -> str:
-    """ "404 Not Found — o servidor não achou o recurso"; sem explicação se o status é óbvio."""
-    hint = STATUS_HINTS.get(code)
-    return f"{code} {reason} — {hint}" if hint else f"{code} {reason}"
-
-
 @dataclass(frozen=True)
 class MessageText:
     first_line: str

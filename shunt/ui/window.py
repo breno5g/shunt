@@ -5,6 +5,7 @@ Toda a lógica de proxy fica em proxy/engine.py; aqui só há interface.
 
 from __future__ import annotations
 
+import locale
 import logging
 import socket
 import threading
@@ -32,7 +33,7 @@ from .amf_editor import open_amf_editor  # noqa: E402
 from .detail import DetailPanel, MessageEditor  # noqa: E402
 from .dots import Dots, split_size  # noqa: E402
 from .flow_actions import FLOW_MENU, ORIGIN_MENU, RULES, FlowActions, build_menu  # noqa: E402
-from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of, tone_of  # noqa: E402
+from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
 from .owl import Owl  # noqa: E402
 from .profiles_dialog import open_profiles  # noqa: E402
@@ -127,7 +128,6 @@ class EmptyState(Adw.Bin):
             )
         actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=Gtk.Align.CENTER)
         for button in buttons:
-            button.add_css_class("pill")
             actions.append(button)
         # The family owl takes the status page's icon place: awake while waiting,
         # asleep while paused.
@@ -373,7 +373,7 @@ class Window(Adw.ApplicationWindow):
         self.record_button = Gtk.ToggleButton(
             icon_name="media-record-symbolic",
             active=True,
-            css_classes=["flat", "gt-tool"],
+            css_classes=["flat", "gt-tool", "gt-record"],
             tooltip_text=tr("Gravando — clique para pausar"),
         )
         # Nome fixo para o leitor de tela; ligado ou não é o estado do botão (a dica muda).
@@ -619,8 +619,7 @@ class Window(Adw.ApplicationWindow):
         return bar
 
     def _build_headline(self) -> Gtk.Widget:
-        self.headline_lead = Gtk.Label(css_classes=["gt-display", "gt-headline"])
-        self.headline_emphasis = Gtk.Label(css_classes=["gt-display", "gt-headline", "gt-emphasis"])
+        self.headline_words = Gtk.Label(css_classes=["gt-display", "gt-headline"])
         self.headline_sentence = Gtk.Label(
             xalign=0,
             wrap=True,
@@ -636,8 +635,7 @@ class Window(Adw.ApplicationWindow):
             Gtk.Label(css_classes=["gt-secondary"]),
         )
         words = Gtk.Box(spacing=8, valign=Gtk.Align.END)
-        words.append(self.headline_lead)
-        words.append(self.headline_emphasis)
+        words.append(self.headline_words)
         metrics = Gtk.Box(spacing=16, halign=Gtk.Align.END, valign=Gtk.Align.END, hexpand=True)
         self.headline_metrics: list[Gtk.Box] = []
         for value, unit in (
@@ -665,20 +663,21 @@ class Window(Adw.ApplicationWindow):
 
     def _show_headline(self, row: FlowRow) -> None:
         words = headline(row.status, row.intercepted)
-        self.headline_lead.set_label(words.lead)
-        self.headline_lead.set_visible(bool(words.lead))
-        self.headline_emphasis.set_label(words.emphasis)
-        tone = tone_of(row)
-        self.headline_emphasis.set_css_classes(
-            ["gt-display", "gt-headline", "gt-emphasis", *([tone] if tone else [])]
-        )
+        # One phrase in roman: the request's tone is already in the pill beside the method.
+        phrase = (part for part in (words.lead, words.emphasis) if part)
+        self.headline_words.set_label(" ".join(phrase))
         self.headline_sentence.set_label(words.sentence)
         self.headline_sentence.set_visible(bool(words.sentence))
         time_metric, size_metric = self.headline_metrics
         time_metric.set_visible(row.duration_ms is not None)
         if row.duration_ms is not None:
             seconds = row.duration_ms >= 1000
-            value = f"{row.duration_ms / 1000:.1f}" if seconds else str(row.duration_ms)
+            # The region's decimal mark, as GLib.format_size uses for the sizes beside it.
+            value = (
+                locale.format_string("%.1f", row.duration_ms / 1000)
+                if seconds
+                else str(row.duration_ms)
+            )
             self.headline_time.set_property("text", value)
             self.headline_time_unit.set_label("s" if seconds else "ms")
         size_metric.set_visible(row.size > 0)

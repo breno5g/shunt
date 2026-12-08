@@ -24,6 +24,7 @@ from google.protobuf import descriptor_pb2  # noqa: E402
 
 from shunt.core.location import Location  # noqa: E402
 from shunt.core.settings import AutoSave, Highlight, Protobuf, Settings, View  # noqa: E402
+from shunt.i18n import tr  # noqa: E402
 from shunt.observability import RecentProblems  # noqa: E402
 from shunt.ui import window as window_module  # noqa: E402
 from shunt.ui.detail import TREE_VIEW  # noqa: E402
@@ -613,6 +614,33 @@ class DescribeInstallRootCertificate:
         with pytest.raises(ValueError, match="chave privada"):
             window_module.install_root_certificate(source, directory)
         assert (directory / "mitmproxy-ca.pem").read_text() == "atual"
+
+
+def test_moves_the_tabs_that_do_not_fit_a_narrow_card_into_its_menu(tmp_path: Path) -> None:
+    origin = _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        win.set_default_size(1500, 850)
+        _get(f"{origin}/um")
+        yield
+        win.browser.select(next(iter(win.browser.items)))
+        win.detail.stack.set_visible_child_name("contents")
+        yield
+        # Side by side, a request card has room for Raw and Headers only: the rest go to "⋮".
+        editor = win.detail.request
+        assert [item.get_label() for item in editor.moved_tabs] == [
+            "Query",
+            "Cookies",
+            tr("Formulário"),
+        ]
+        assert all(item.get_visible() for item in editor.moved_tabs)
+        # Stacked, the card is wide enough for every tab, and the menu holds only the tools.
+        win._set_layout(True, False)
+        yield
+        yield
+        assert not any(item.get_visible() for item in editor.moved_tabs)
+
+    _drive(steps, tmp_path)
 
 
 def test_a_file_that_cannot_be_opened_leaves_no_empty_session(tmp_path: Path) -> None:

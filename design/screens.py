@@ -38,6 +38,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from guide import flow  # noqa: E402
 
+from shunt.i18n import tr  # noqa: E402
 from shunt.observability import RecentProblems  # noqa: E402
 from shunt.proxy.engine import FlowDetail, FlowRow  # noqa: E402
 from shunt.ui import app as app_module  # noqa: E402
@@ -143,7 +144,7 @@ def traffic(state: str) -> list[FlowRow]:
 def invented_detail(row: FlowRow) -> FlowDetail:
     """O detalhe de uma requisição inventada (o motor não a conhece)."""
     answered = bool(row.status) and row.status != "erro"
-    status = f"{row.status} — o servidor não achou o recurso" if row.status == "404" else row.status
+    status = "404 Not Found" if row.status == "404" else row.status
     response = (
         f"HTTP/2 {row.status}\ncontent-type: {row.content_type}\ncache-control: no-store\n"
         f"x-request-id: 7f3a9c1e-22b4-4c0a-9d11-5e0c8a1b7f42\nset-cookie: {COOKIE}\n\n"
@@ -155,11 +156,18 @@ def invented_detail(row: FlowRow) -> FlowDetail:
         request=f"{row.method} {row.path} HTTP/2\nhost: {host}\naccept: */*\n",
         response=response if answered else "",
         pretty="",
-        overview=(
-            f"URL        {row.host}{row.path}\nMétodo     {row.method}\n"
-            f"Status     {status or '—'}\nProtocolo  HTTP/2.0\n"
-            f"Tipo       {row.content_type or '—'}\n"
-            "Cliente    127.0.0.1:51844\nServidor   203.0.113.20:443\n"
+        # As linhas do motor (engine._overview), na língua da interface.
+        overview="".join(
+            f"{label:<15}{value}\n"
+            for label, value in (
+                ("URL", f"{row.host}{row.path}"),
+                (tr("Método"), row.method),
+                (tr("Status"), status or "—"),
+                (tr("Protocolo"), "HTTP/2.0"),
+                (tr("Tipo"), row.content_type or "—"),
+                (tr("Cliente"), "127.0.0.1:51844"),
+                (tr("Servidor"), "203.0.113.20:443"),
+            )
         ),
         websocket="",
         notes=row.notes,

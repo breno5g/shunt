@@ -27,7 +27,7 @@ Sistema de design: `shunt/ui/style.css` (tokens e classes) sobre o libadwaita, q
 O guia, desenhado com os widgets do próprio app, abre com `.venv/bin/python design/guide.py`.
 As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python design/screens.py`.
 - Família: Graticule (o design system em `~/Development/projects/design-system`), desde 2026-12-08. Superfícies grafite (escuro) e papel (claro), não as do libadwaita.
-- Cor de destaque: o jade da família, `#36c48f` no escuro. No papel a ação principal é quase preta e o jade fica como texto e nos tons (`#0c6e4c`, um pouco mais escuro que o da família, ver o registro). Vale dentro do app mesmo que o usuário tenha outra cor de destaque no sistema.
+- Cor de destaque: o gem jade da família, `#1fae78` no escuro e `#0b6e49` como texto no papel. A ação principal é tinta: quase branca no escuro, quase preta no papel. O jade fica para o que pede você (pausada) e para a gravação. Vale dentro do app mesmo que o usuário tenha outra cor de destaque no sistema.
 - Ícone do app: o da família, um divisor de cabo desenhado em pontos (um cabo entra, dois saem, o desviado em jade), em `shunt/ui/icons/hicolor/` com o nome `io.github.shunt`; a fonte é o `app-icons.js` do design system.
 - Fontes: as da família, que o app traz (`shunt/ui/fonts`, SIL OFL, registradas só para o processo em `typefaces.py`): Hanken Grotesk na interface, Newsreader nos títulos (classe `gt-display`). Mono só para o que veio do fio (detalhe, editores, comandos). Números ao vivo e contagens em pontos (`dots.py`).
 
@@ -83,6 +83,15 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - 2026-11-19 — Contraste: texto secundário em `.gt-secondary` (75%, 90% em alto contraste) em vez do `.dim-label` do libadwaita (55%), que ficava em 3,2:1 no tema claro; fundos das pílulas a 16%, das marcações a 24% e das ferramentas ligadas a 12%; faixas nas cores de texto (`--accent-color`, `--error-color`), porque o vermelho de fundo do tema escuro ficava abaixo de 3:1. O teste `tests/ui/test_contrast.py` recalcula tudo a partir do style.css.
 - 2026-11-19 — i18n com o gettext da biblioteca padrão: o português é o texto-fonte e o inglês a primeira tradução (`po/en.po`); a língua é a do sistema. A função se chama `tr`, não `_`, porque o código usa `_` como variável descartável. Valores que ficam salvos (cores de destaque, "nenhuma", o perfil personalizado, os títulos das colunas escondidas) continuam no original e só são traduzidos ao aparecer. Os logs ficam em português, para suporte. Com isso, os quatro pedidos de 2026-11-18 (estado escondido à vista, menus, acessibilidade, i18n) estão feitos.
 - 2026-12-08 — Renamed Alfândega → Shunt, as part of the Graticule app family (see ~/Development/projects/design-system/DESIGN.md).
+
+- 2026-12-08 — Revisão da família (auditoria antiwebslop, aprovada pelo autor): gem jade nos dois temas e ação principal em tinta no escuro (`--accent-bg-color` `#f2f1ee`); o título do detalhe em Newsreader roman e na cor do texto, sem a palavra em itálico colorida (o tom já está na pílula). Substitui a decisão do título em palavras com itálico.
+- 2026-12-08 — Jade só para pausado e gravação: as ferramentas ligadas (Throttle, Breakpoints, SSL, Só em foco) ficam em neutro preenchido, e o botão de gravar mantém o ponto em jade; a fase de espera da régua vai na cor cheia do texto. Substitui "na cor da marca quando ligados" (2026-11-18): com o jade em seis papéis, a pausada perdia o destaque.
+- 2026-12-08 — Seleção das listas neutra (tom e borda na cor do texto) em vez de jade: somada a uma marcação amarela virava oliva, e a borda jade se confundia com a faixa de pausada. Substitui a sobrescrita da seleção de 2026-11-18.
+- 2026-12-08 — Status 1xx–3xx em texto, sem caixa; a pílula fica para 4xx, 5xx, erro e pausada — quinze caixas cinza não diziam nada.
+- 2026-12-08 — Coluna Tipo com subtipos longos encurtados (javascript → js, x-www-form-urlencoded → form, octet-stream → binary, plain → text), reservando a largura de "binary": o Caminho, que mais identifica uma requisição, ficava com a sobra mínima.
+- 2026-12-08 — Visão geral: o Status mostra só código e frase ("404 Not Found"); a explicação fica no título do detalhe. Antes o status aparecia quatro vezes.
+- 2026-12-08 — Num card estreito da bancada (abaixo de 470 sp), as abas do editor além de Bruto e Cabeçalhos vão para o menu "⋮"; empilhada, todas voltam. Antes a quarta aba aparecia cortada em "(".
+- 2026-12-08 — Botões do estado vazio e o "Limpar filtro" sem o formato pill, no raio da família; os segundos do título do detalhe com o separador decimal da região, como os tamanhos. Ícones do app regenerados no gem jade.
 
 ## Perguntas em aberto
 - Até onde vai o tema de alfândega nos textos: os rótulos seguem técnicos, ou "liberado/retido" entra em algum lugar? (assumido: seguem técnicos)

@@ -36,7 +36,6 @@ from mitmproxy.net.http import url as url_parser
 from mitmproxy.proxy.server import ConnectionHandler
 from mitmproxy.tools.dump import DumpMaster
 
-from ..core.http_text import status_line
 from ..core.location import Target, any_matches, wildcard_matches
 from ..core.settings import Settings
 from ..i18n import tr
@@ -158,7 +157,8 @@ def _overview(flow: http.HTTPFlow) -> str:
     lines = [
         ("URL", request.pretty_url),
         (tr("Método"), request.method),
-        (tr("Status"), status_line(response.status_code, response.reason) if response else "—"),
+        # Só o código e a frase: a explicação já está no título do detalhe, logo acima.
+        (tr("Status"), f"{response.status_code} {response.reason}" if response else "—"),
         (tr("Protocolo"), request.http_version),
         (tr("Tipo"), response.headers.get("content-type", "—") if response else "—"),
         (tr("Cliente"), _address(client.peername)),
