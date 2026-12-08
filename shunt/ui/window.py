@@ -29,6 +29,7 @@ from ..proxy.certificates import export_root  # noqa: E402
 from ..proxy.engine import Engine, FlowRow, Side, view_names  # noqa: E402
 from .amf_editor import open_amf_editor  # noqa: E402
 from .detail import DetailPanel, MessageEditor  # noqa: E402
+from .dots import Dots  # noqa: E402
 from .flow_actions import FLOW_MENU, ORIGIN_MENU, RULES, FlowActions, build_menu  # noqa: E402
 from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
@@ -155,6 +156,19 @@ class EmptyState(Adw.Bin):
         )
 
 
+def follow_theme(window: Gtk.Window) -> None:
+    """Marca a janela com gt-dark ou gt-light, de onde o style.css tira as cores da família."""
+    manager = Adw.StyleManager.get_default()
+
+    def sync(*_args: object) -> None:
+        dark = manager.get_dark()
+        window.add_css_class("gt-dark" if dark else "gt-light")
+        window.remove_css_class("gt-light" if dark else "gt-dark")
+
+    manager.connect("notify::dark", sync)
+    sync()
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(
         self,
@@ -168,6 +182,7 @@ class Window(Adw.ApplicationWindow):
     ) -> None:
         """`session_file` é aberto ao iniciar; `start_throttling` liga o Throttle só nesta vez."""
         super().__init__(application=app, default_width=1500, default_height=850)
+        follow_theme(self)
         self.settings = settings_store.load(CONFIG_PATH)
         if start_throttling:
             throttle = replace(self.settings.throttle, enabled=True)
@@ -281,7 +296,7 @@ class Window(Adw.ApplicationWindow):
             label=label,
             tooltip_text=tooltip,
             active=read(self.settings),
-            css_classes=["flat", "alf-tool"],
+            css_classes=["flat", "gt-tool"],
         )
 
         def on_toggled(button: Gtk.ToggleButton) -> None:
@@ -301,7 +316,7 @@ class Window(Adw.ApplicationWindow):
         self.record_button = Gtk.ToggleButton(
             icon_name="media-record-symbolic",
             active=True,
-            css_classes=["flat", "alf-tool"],
+            css_classes=["flat", "gt-tool"],
             tooltip_text=tr("Gravando — clique para pausar"),
         )
         # Nome fixo para o leitor de tela; ligado ou não é o estado do botão (a dica muda).
@@ -391,7 +406,14 @@ class Window(Adw.ApplicationWindow):
         header.pack_end(
             Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=tr("Menu"))
         )
+        # O número em pontos, a palavra no texto, como nos valores ao vivo da família.
+        self.paused_count = Dots(12)
+        self.paused_word = Gtk.Label()
+        paused_content = Gtk.Box(spacing=6)
+        paused_content.append(self.paused_count)
+        paused_content.append(self.paused_word)
         self.paused_button = Gtk.Button(
+            child=paused_content,
             visible=False,
             css_classes=["accent"],
             tooltip_text=tr("Ir para a requisição pausada, que espera por você"),
@@ -426,7 +448,7 @@ class Window(Adw.ApplicationWindow):
         content.append(self.breakpoint_entry)
         content.append(
             Gtk.Label(
-                label=BREAKPOINT_HINT, xalign=0, wrap=True, css_classes=["caption", "alf-secondary"]
+                label=BREAKPOINT_HINT, xalign=0, wrap=True, css_classes=["caption", "gt-secondary"]
             )
         )
         self.breakpoint_filter = Gtk.MenuButton(
@@ -587,8 +609,11 @@ class Window(Adw.ApplicationWindow):
         """Sem requisições o detalhe some (o estado vazio ocupa a janela); e conta as pausadas."""
         self.right.set_visible(bool(self.browser.items))
         paused = sum(browser.paused_count() for browser in self.sessions.values())
-        self.paused_button.set_label(
-            tr("1 pausada") if paused == 1 else tr("{paused} pausadas").format(paused=paused)
+        self.paused_count.set_property("text", str(paused))
+        self.paused_word.set_label(tr("pausada") if paused == 1 else tr("pausadas"))
+        self.paused_button.update_property(
+            [Gtk.AccessibleProperty.LABEL],
+            [tr("1 pausada") if paused == 1 else tr("{paused} pausadas").format(paused=paused)],
         )
         self.paused_button.set_visible(paused > 0)
 
@@ -1036,9 +1061,9 @@ class Window(Adw.ApplicationWindow):
             self.toast(tr("Breakpoint ativo") if active else tr("Breakpoint desligado"))
             # Com o campo dentro do popover, a seta é quem mostra que há um filtro valendo.
             if active:
-                self.breakpoint_filter.add_css_class("alf-on")
+                self.breakpoint_filter.add_css_class("gt-on")
             else:
-                self.breakpoint_filter.remove_css_class("alf-on")
+                self.breakpoint_filter.remove_css_class("gt-on")
             self.breakpoint_filter.set_tooltip_text(
                 tr("Pausando em: {strip}").format(strip=expression.strip())
                 if active

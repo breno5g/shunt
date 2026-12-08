@@ -14,6 +14,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from ..i18n import N_, tr  # noqa: E402
 from ..proxy.engine import FlowRow  # noqa: E402
+from .dots import Dots  # noqa: E402
 
 SEARCH_PLACEHOLDER = tr("Filtrar requisições")
 SEARCH_HINT = tr("Por método, URL, status, tipo ou nota — ou ~b texto (corpo), ~h cabeçalho")
@@ -33,11 +34,11 @@ def tone_of(row: FlowRow) -> str:
 
 def row_classes(row: FlowRow) -> list[str]:
     """Classes da linha: a marcação manual e a faixa de quem precisa de atenção."""
-    classes = [f"alf-mark-{row.color}"] if row.color else []
+    classes = [f"gt-mark-{row.color}"] if row.color else []
     if row.intercepted:
-        classes.append("alf-row-attention")
+        classes.append("gt-row-attention")
     elif row.status == "erro":
-        classes.append("alf-row-error")
+        classes.append("gt-row-error")
     return classes
 
 
@@ -82,7 +83,7 @@ class RowItem(GObject.Object):
         self.css_classes = row_classes(row)
         self.breakpoint = row.breakpoint
         self.mark_hint = tr("Marcada de {color}").format(color=tr(row.color)) if row.color else ""
-        self.pill_classes = ["alf-pill", tone] if (tone := tone_of(row)) else ["alf-pill"]
+        self.pill_classes = ["gt-pill", tone] if (tone := tone_of(row)) else ["gt-pill"]
 
     def searchable(self) -> str:
         row = self.row
@@ -128,7 +129,7 @@ class Node(GObject.Object):
             node.count = str(node.total)
             # Pausada pede você agora; falha só informa. Uma faixa por linha: vale a primeira.
             node.css_classes = (
-                ["alf-row-attention"] if node.paused else ["alf-row-error"] if node.failed else []
+                ["gt-row-attention"] if node.paused else ["gt-row-error"] if node.failed else []
             )
             node = node.parent
 
@@ -197,7 +198,7 @@ LABEL_KINDS: dict[str, dict[str, Any]] = {
     "": {},
     "pill": {"halign": Gtk.Align.START, "ellipsize": Pango.EllipsizeMode.NONE},
     "number": {"xalign": 1, "css_classes": ["numeric"]},
-    "dim": {"css_classes": ["alf-secondary"], "hexpand": True},
+    "dim": {"css_classes": ["gt-secondary"], "hexpand": True},
     "flagged": {"hexpand": True},
 }
 # Rótulos que não podem levar o fundo da linha: a pílula não estica, e o secundário é
@@ -362,6 +363,10 @@ COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], str, str], ...] = (
 )
 
 
+def _as_text(_binding: GObject.Binding, value: int) -> str:
+    return str(value)
+
+
 def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
     """Linha da barra de origens: nome, contagem e a faixa de quem precisa de atenção."""
     factory = Gtk.SignalListItemFactory()
@@ -372,7 +377,7 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
         box = Gtk.Box(spacing=6)
         box.append(Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
         box.append(breakpoint_mark(tr("Há breakpoint ligado para requisições daqui")))
-        box.append(Gtk.Label(css_classes=["alf-secondary", "numeric"]))
+        box.append(Dots(11, css_classes=["gt-secondary"]))
         expander = Gtk.TreeExpander(child=box)
         cell.set_child(expander)
         _watch_menu_click(expander, bound, on_menu)
@@ -393,7 +398,7 @@ def _origin_factory(on_menu: OnMenu) -> Gtk.SignalListItemFactory:
         bindings[cell] = [
             node.bind_property("label", name, "label", flags),
             node.bind_property("label", name, "tooltip-text", flags),
-            node.bind_property("count", count, "label", flags),
+            node.bind_property("count", count, "text", flags, _as_text),
             node.bind_property("has_breakpoint", mark, "visible", flags),
             node.bind_property("terminal", expander, "hide-expander", flags),
             node.bind_property("css_classes", expander, "css-classes", flags),
@@ -458,7 +463,7 @@ class FlowBrowser(Gtk.Box):
         self.only_focused = Gtk.ToggleButton(
             label=tr("Só em foco"),
             tooltip_text=tr("Mostrar só os hosts em foco"),
-            css_classes=["alf-tool"],
+            css_classes=["gt-tool"],
         )
         self.only_focused.connect("toggled", lambda _b: self._queue_refilter())
         self.sort_by_name = Gtk.ToggleButton(
@@ -525,15 +530,15 @@ class FlowBrowser(Gtk.Box):
         self.tree = Gtk.ListView(
             model=self.tree_selection,
             factory=_origin_factory(self._on_origin_menu),
-            css_classes=["navigation-sidebar", "alf-origins"],
+            css_classes=["navigation-sidebar", "gt-origins"],
             tab_behavior=Gtk.ListTabBehavior.ITEM,
         )
         self.tree.update_property([Gtk.AccessibleProperty.LABEL], [tr("Origens")])
         self._open_by_key(self.tree, self._open_origin_menu)
         everything = Gtk.Box(spacing=6)
         everything.append(Gtk.Label(label=ALL_ORIGINS, xalign=0, hexpand=True))
-        total = Gtk.Label(css_classes=["alf-secondary", "numeric"])
-        self._root.bind_property("count", total, "label", GObject.BindingFlags.SYNC_CREATE)
+        total = Dots(11, css_classes=["gt-secondary"])
+        self._root.bind_property("count", total, "text", GObject.BindingFlags.SYNC_CREATE, _as_text)
         everything.append(total)
         self.all_origins = Gtk.ListBox(css_classes=["navigation-sidebar"], hexpand=True)
         self.all_origins.append(everything)
@@ -555,7 +560,7 @@ class FlowBrowser(Gtk.Box):
         # Tab entra na lista e sai dela; entre as linhas, as setas. Com uma parada por
         # linha, passar pela lista custava uma tecla por requisição.
         self.list = Gtk.ColumnView(
-            css_classes=["data-table", "alf-flows"], tab_behavior=Gtk.ListTabBehavior.ITEM
+            css_classes=["data-table", "gt-flows"], tab_behavior=Gtk.ListTabBehavior.ITEM
         )
         self.list.update_property([Gtk.AccessibleProperty.LABEL], [tr("Requisições")])
         for title, prop, sort_key, width, kind in COLUMNS:

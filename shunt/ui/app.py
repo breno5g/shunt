@@ -15,6 +15,7 @@ from gi.repository import Adw, Gdk, Gtk  # noqa: E402
 from ..core import paths  # noqa: E402
 from ..i18n import tr  # noqa: E402
 from ..observability import configure_logging, install_exception_hooks  # noqa: E402
+from . import typefaces  # noqa: E402
 from .window import APP_ICON, SHORTCUTS, Window, use_app_icons  # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ STYLE_FILE = Path(__file__).with_name("style.css")
 
 
 def _load_styles() -> None:
+    typefaces.register()  # antes da primeira janela: o CSS pede as fontes da família
     provider = Gtk.CssProvider()
     provider.load_from_path(str(STYLE_FILE))
     display = Gdk.Display.get_default()

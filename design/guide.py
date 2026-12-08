@@ -32,7 +32,7 @@ GUIDE_CSS = """
 .guide-swatch { min-width: 56px; min-height: 30px; border-radius: 6px;
   box-shadow: inset 0 0 0 1px var(--border-color); }
 .guide-ruler { min-height: 12px; border-radius: 2px; background-color: var(--accent-bg-color); }
-.guide-shape { min-width: 64px; min-height: 40px; background-color: var(--alf-tone-neutral-bg);
+.guide-shape { min-width: 64px; min-height: 40px; background-color: var(--gt-tone-neutral-bg);
   box-shadow: inset 0 0 0 1px var(--border-color); }
 """
 
@@ -64,10 +64,10 @@ COLOURS: list[tuple[str, list[tuple[str, str, str]]]] = [
     (
         "Situação",
         [
-            ("--alf-tone-neutral-bg", "nosso", "Correu bem: 1xx, 2xx, 3xx — sem cor de propósito"),
-            ("--alf-tone-attention-bg", "nosso", "O app espera por você: requisição pausada"),
-            ("--alf-tone-warning-bg", "nosso", "O cliente errou: 4xx"),
-            ("--alf-tone-error-bg", "nosso", "Servidor ou conexão falhou: 5xx, erro"),
+            ("--gt-tone-neutral-bg", "nosso", "Correu bem: 1xx, 2xx, 3xx — sem cor de propósito"),
+            ("--gt-tone-attention-bg", "nosso", "O app espera por você: requisição pausada"),
+            ("--gt-tone-warning-bg", "nosso", "O cliente errou: 4xx"),
+            ("--gt-tone-error-bg", "nosso", "Servidor ou conexão falhou: 5xx, erro"),
             ("--success-color", "adw", "Confirmações pontuais (certificado instalado)"),
             ("--warning-color", "adw", "Texto de aviso"),
             ("--error-color", "adw", "Texto de erro, campo inválido"),
@@ -77,16 +77,16 @@ COLOURS: list[tuple[str, list[tuple[str, str, str]]]] = [
     (
         "Marcação manual (a que já existe, agora como token)",
         [
-            (f"--alf-mark-{name}", "nosso · paleta GNOME a 32%", f"Linha marcada: {name}")
+            (f"--gt-mark-{name}", "nosso · paleta GNOME a 32%", f"Linha marcada: {name}")
             for name in MARKS
         ],
     ),
     (
         "Gráfico de tempo",
         [
-            ("--alf-chart-bar", "nosso · texto a 35%", "Barra comum"),
-            ("--alf-chart-current", "nosso", "Requisição selecionada"),
-            ("--alf-chart-error", "nosso", "Requisição que falhou"),
+            ("--gt-chart-bar", "nosso · texto a 35%", "Barra comum"),
+            ("--gt-chart-current", "nosso", "Requisição selecionada"),
+            ("--gt-chart-error", "nosso", "Requisição que falhou"),
         ],
     ),
 ]
@@ -121,7 +121,7 @@ SPACE = [
 ]
 
 RADIUS = [
-    ("--alf-radius-tag · 6 px", "6px", "Pílulas de status e método"),
+    ("--gt-radius-tag · 6 px", "6px", "Pílulas de status e método"),
     ("botão e campo · 9 px", "9px", "libadwaita"),
     ("cartão e lista em caixa · 12 px", "12px", "libadwaita"),
     ("--window-radius · 15 px", "15px", "Janela, diálogo, popover (libadwaita)"),
@@ -222,7 +222,7 @@ def colours() -> tuple[str, Gtk.Box]:
         "1-cores",
         "Cores",
         "Papéis, não valores. O que o libadwaita já define é usado pelo nome dele; "
-        "os nossos começam com --alf-. Nenhuma cor solta em tela ou código.",
+        "os nossos começam com --gt-. Nenhuma cor solta em tela ou código.",
     )
     rules = []
     for group, entries in COLOURS:
@@ -471,7 +471,7 @@ def component(name: str, title: str, rule: str) -> tuple[tuple[str, Gtk.Box], Gt
 
 
 def pill(row: FlowRow, text: str) -> Gtk.Label:
-    classes = ["alf-pill", tone] if (tone := tone_of(row)) else ["alf-pill"]
+    classes = ["gt-pill", tone] if (tone := tone_of(row)) else ["gt-pill"]
     return Gtk.Label(label=text, css_classes=classes, halign=Gtk.Align.START)
 
 
@@ -699,13 +699,13 @@ INDEX = [
     (
         "Pílula de status",
         "Guia › Pílula de status",
-        "style.css .alf-pill · flows.py tone_of",
+        "style.css .gt-pill · flows.py tone_of",
         "pronta",
     ),
     (
         "Linha de requisição",
         "Guia › Linha de requisição",
-        "style.css row.alf-*, .alf-flows · flows.py row_classes",
+        "style.css row.gt-*, .gt-flows · flows.py row_classes",
         "pronta",
     ),
     (
@@ -743,20 +743,20 @@ INDEX = [
     (
         "Barra de origens",
         "Guia › Barra de origens",
-        "style.css .alf-origins · flows.py Node, _origin_factory",
+        "style.css .gt-origins · flows.py Node, _origin_factory",
         "pronta",
     ),
     ("Estado vazio", "Guia › Estado vazio", "window.py EmptyState · flows.py no_match", "pronta"),
     (
         "Abas planas do detalhe",
         "design/screens.py › padrão",
-        "style.css .alf-tabs · detail.py compact_tabs",
+        "style.css .gt-tabs · detail.py compact_tabs",
         "pronta",
     ),
     (
         "Alternador de ferramenta",
         "design/screens.py › padrão (cabeçalho)",
-        "style.css .alf-tool · window.py, flows.py",
+        "style.css .gt-tool · window.py, flows.py",
         "pronto: plano desligado, cor da marca ligado",
     ),
     (

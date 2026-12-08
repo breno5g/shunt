@@ -261,7 +261,7 @@ def _field_widget(spec: Field[Any], hint: Any, instance: Any) -> tuple[Gtk.Widge
         if tip:
             # O exemplo fica à vista enquanto o campo está vazio, como um placeholder.
             example = Gtk.Label(
-                label=tr("ex.: {tip}").format(tip=tip), css_classes=["alf-secondary", "caption"]
+                label=tr("ex.: {tip}").format(tip=tip), css_classes=["gt-secondary", "caption"]
             )
             entry.add_suffix(example)
             entry.connect("changed", lambda row: example.set_visible(not row.get_text()))

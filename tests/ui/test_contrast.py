@@ -1,7 +1,8 @@
 """Contraste (WCAG 2.1) das cores próprias do Shunt, nos dois temas.
 
-As porcentagens vêm do style.css; as cores de base são as do libadwaita (1.6 a 1.9),
-compostas como o GTK as desenha. Mínimos: 4,5:1 para texto, 3:1 para faixas e ícones.
+As superfícies, o texto e o jade vêm do style.css (os blocos window.gt-dark e window.gt-light,
+as cores da família); aviso e erro são os do libadwaita (1.6 a 1.9), compostos como o GTK os
+desenha. Mínimos: 4,5:1 para texto, 3:1 para faixas e ícones.
 """
 
 import math
@@ -26,25 +27,31 @@ GNOME_PALETTE = {  # --red-3, --orange-3… usados pelas marcações
     "roxo": "#9141ac",
     "cinza": "#9a9996",
 }
-THEMES = {
-    "claro": {
-        "dark": False,
-        "view": "#ffffff",
-        "window": "#fafafb",
-        "text": "#000000",
-        "text_alpha": 0.8,
-        "warning": "#e5a50a",
-        "error": "#e01b24",
-    },
-    "escuro": {
-        "dark": True,
-        "view": "#1d1d20",
-        "window": "#222226",
-        "text": "#ffffff",
-        "text_alpha": 1.0,
-        "warning": "#cd9309",
-        "error": "#c01c28",
-    },
+ADWAITA: dict[str, dict[str, object]] = {  # o que continua vindo do libadwaita
+    "claro": {"dark": False, "warning": "#e5a50a", "error": "#e01b24"},
+    "escuro": {"dark": True, "warning": "#cd9309", "error": "#c01c28"},
+}
+
+
+def family(theme: str) -> dict[str, str]:
+    """Os tokens de cor de um tema, lidos do bloco window.gt-dark ou window.gt-light."""
+    block = re.search(
+        rf"window\.gt-{'dark' if theme == 'escuro' else 'light'} > \* \{{(.*?)\}}", STYLE, re.DOTALL
+    )
+    assert block, theme
+    return dict(re.findall(r"--([a-z-]+): (#[0-9a-f]{6});", block.group(1)))
+
+
+THEMES: dict[str, dict[str, object]] = {
+    name: base
+    | {
+        "view": family(name)["view-bg-color"],
+        "window": family(name)["window-bg-color"],
+        "text": family(name)["window-fg-color"],
+        "jade": family(name)["gt-jade"],
+        "accent_text": family(name)["accent-color"],
+    }
+    for name, base in ADWAITA.items()
 }
 
 
@@ -53,12 +60,6 @@ def token(pattern: str) -> float:
     found = re.search(pattern, STYLE, re.DOTALL)
     assert found, pattern
     return int(found.group(1)) / 100
-
-
-def accent() -> str:
-    found = re.search(r"--accent-bg-color: (#[0-9a-f]{6});", STYLE)
-    assert found
-    return found.group(1)
 
 
 def rgb(value: str) -> RGB:
@@ -115,25 +116,23 @@ def pairs(theme: dict[str, object]) -> list[tuple[str, float, float]]:
     """(o que é, contraste, mínimo) para cada combinação que o app desenha."""
     dark = bool(theme["dark"])
     view, window = rgb(str(theme["view"])), rgb(str(theme["window"]))
-    text = over(rgb(str(theme["text"])), view, float(theme["text_alpha"]))  # type: ignore[arg-type]
-    secondary = token(r"--alf-secondary-opacity: (\d+)%")
-    marks = token(r"--alf-mark-opacity: (\d+)%")
+    text = rgb(str(theme["text"]))
+    jade, accent_text = rgb(str(theme["jade"])), rgb(str(theme["accent_text"]))
+    secondary = token(r"--gt-secondary-opacity: (\d+)%")
+    marks = token(r"--gt-mark-opacity: (\d+)%")
     found: list[tuple[str, float, float]] = []
-    for tone, color in (
-        ("attention", accent()),
-        ("warning", theme["warning"]),
-        ("error", theme["error"]),
-    ):
-        alpha = token(rf"--alf-tone-{tone}-bg: color-mix\(in srgb, var\(--[a-z-]+\) (\d+)%")
-        pill = over(rgb(str(color)), view, alpha)
-        found.append((f"pílula {tone}", ratio(standalone(str(color), dark), pill), 4.5))
-    tool = over(
-        rgb(accent()), window, token(r"button\.alf-tool:checked,.*?--accent-bg-color\) (\d+)%")
-    )
-    found.append(("ferramenta ligada", ratio(standalone(accent(), dark), tool), 4.5))
-    found.append(("indicador e faixa de atenção", ratio(standalone(accent(), dark), view), 3.0))
+    alpha = token(r"--gt-tone-attention-bg: color-mix\(in srgb, var\(--gt-jade\) (\d+)%")
+    found.append(("pílula attention", ratio(accent_text, over(jade, view, alpha)), 4.5))
+    for tone in ("warning", "error"):
+        color = str(theme[tone])
+        alpha = token(rf"--gt-tone-{tone}-bg: color-mix\(in srgb, var\(--[a-z-]+\) (\d+)%")
+        pill = over(rgb(color), view, alpha)
+        found.append((f"pílula {tone}", ratio(standalone(color, dark), pill), 4.5))
+    tool = over(jade, window, token(r"button\.gt-tool:checked,.*?--gt-jade\) (\d+)%"))
+    found.append(("ferramenta ligada", ratio(accent_text, tool), 4.5))
+    found.append(("indicador e faixa de atenção", ratio(accent_text, view), 3.0))
     found.append(("faixa de erro", ratio(standalone(str(theme["error"]), dark), view), 3.0))
-    selected = over(standalone(accent(), dark), view, 0.24)
+    selected = over(accent_text, view, 0.24)
     grounds = {"lista": view, "seleção": selected} | {
         f"marcação {name}": over(rgb(GNOME_PALETTE[name]), view, marks) for name in HIGHLIGHT_COLORS
     }

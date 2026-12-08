@@ -131,7 +131,7 @@ class PropertySheet(Gtk.Grid):
             parts = re.split(r" {2,}", line.strip(), maxsplit=1)
             labelled = len(parts) == 2
             if labelled:
-                name = Gtk.Label(label=parts[0], xalign=0, yalign=0, css_classes=["alf-secondary"])
+                name = Gtk.Label(label=parts[0], xalign=0, yalign=0, css_classes=["gt-secondary"])
                 self.attach(name, 0, row, 1, 1)
             # Selecionável com o mouse, mas fora do Tab: com foco, cada valor era uma parada.
             value = Gtk.Label(
@@ -153,7 +153,7 @@ def compact_tabs(stack: Gtk.Stack) -> tuple[Gtk.StackSwitcher, Gtk.ScrolledWindo
     Com o padrão do GTK (todas iguais, 100 px no mínimo) as abas ditavam a largura mínima
     do detalhe, e a janela não cabia na tela. Devolve o seletor e a caixa que o contém.
     """
-    switcher = Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.START, css_classes=["alf-tabs"])
+    switcher = Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.START, css_classes=["gt-tabs"])
     layout = switcher.get_layout_manager()
     if isinstance(layout, Gtk.BoxLayout):
         layout.set_homogeneous(False)

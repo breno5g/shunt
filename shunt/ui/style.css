@@ -11,150 +11,230 @@
    e uma folha de estilo do usuário (~/.config/gtk-4.0/gtk.css, como a do Manjaro) redefine
    o destaque ali com prioridade maior que a do app. Uma declaração um nó abaixo vence
    por herança, sem disputar prioridade. */
+/* Graticule, a família (ver ~/Development/projects/design-system): grafite e papel, um jade,
+   Hanken Grotesk na interface e Newsreader nos títulos. O app traz as fontes (ver typefaces.py).
+   Escuro e claro vêm de uma classe na janela, gt-dark ou gt-light, que acompanha o
+   Adw.StyleManager (window.follow_theme): com o esquema forçado, o prefers-color-scheme do
+   GTK não acompanha o libadwaita. */
+window {
+  font-family: "Hanken Grotesk", sans-serif;
+}
+windowtitle .title,
+.gt-display {
+  font-family: "Newsreader", serif;
+  font-weight: 500;
+}
+windowtitle .title {
+  font-size: 17px;
+}
+
+window.gt-dark > * {
+  --gt-jade: #36c48f;
+  --accent-bg-color: #36c48f;
+  --accent-fg-color: #032015;
+  --accent-color: #36c48f;
+  --window-bg-color: #101113;
+  --window-fg-color: #f2f1ee;
+  --view-bg-color: #101113;
+  --view-fg-color: #f2f1ee;
+  --headerbar-bg-color: #18191c;
+  --headerbar-fg-color: #f2f1ee;
+  --headerbar-backdrop-color: #18191c;
+  --headerbar-shade-color: rgb(0 0 0 / 50%);
+  --sidebar-bg-color: #18191c;
+  --sidebar-fg-color: #f2f1ee;
+  --sidebar-backdrop-color: #18191c;
+  --sidebar-shade-color: rgb(0 0 0 / 30%);
+  --secondary-sidebar-bg-color: #18191c;
+  --secondary-sidebar-fg-color: #f2f1ee;
+  --card-bg-color: #18191c;
+  --card-fg-color: #f2f1ee;
+  --popover-bg-color: #222327;
+  --popover-fg-color: #f2f1ee;
+  --dialog-bg-color: #18191c;
+  --dialog-fg-color: #f2f1ee;
+  --border-color: rgb(255 255 255 / 8%);
+}
+
+/* No papel a ação principal é quase preta (jade sob texto claro não passa de 4,5:1) e o jade
+   fica como texto e nos tons. O jade-texto é um pouco mais escuro que o da família (#0f7a54):
+   sobre os fundos tingidos de jade (pílula de pausada, ferramenta ligada) ele ficava em 4,2:1. */
+window.gt-light > * {
+  --gt-jade: #1fa774;
+  --accent-bg-color: #161616;
+  --accent-fg-color: #f6f4ef;
+  --accent-color: #0c6e4c;
+  --window-bg-color: #f6f4ef;
+  --window-fg-color: #161616;
+  --view-bg-color: #f6f4ef;
+  --view-fg-color: #161616;
+  --headerbar-bg-color: #ffffff;
+  --headerbar-fg-color: #161616;
+  --headerbar-backdrop-color: #ffffff;
+  --headerbar-shade-color: rgb(0 0 0 / 7%);
+  --sidebar-bg-color: #ffffff;
+  --sidebar-fg-color: #161616;
+  --sidebar-backdrop-color: #ffffff;
+  --sidebar-shade-color: rgb(0 0 0 / 6%);
+  --secondary-sidebar-bg-color: #ffffff;
+  --secondary-sidebar-fg-color: #161616;
+  --card-bg-color: #ffffff;
+  --card-fg-color: #161616;
+  --popover-bg-color: #ffffff;
+  --popover-fg-color: #161616;
+  --dialog-bg-color: #ffffff;
+  --dialog-fg-color: #161616;
+  --border-color: rgb(0 0 0 / 9%);
+}
+
+@media (prefers-contrast: more) {
+  window.gt-dark > * {
+    --border-color: rgb(255 255 255 / 50%);
+  }
+  window.gt-light > * {
+    --border-color: rgb(0 0 0 / 50%);
+  }
+}
+
 window > * {
-  /* Marca: verde-petróleo. --accent-color (texto e ícones) é derivado como no
-     libadwaita: mais escuro no tema claro, mais claro no escuro. */
-  --accent-bg-color: #1a7a72;
-  --accent-fg-color: #ffffff;
-  --accent-color: oklab(from var(--accent-bg-color) var(--standalone-color-oklab));
 
   /* Tons de situação: -bg é a área tingida, -fg o texto legível sobre ela.
      neutro = correu bem (1xx, 2xx, 3xx); atenção = o app espera por você (pausado);
      aviso = o cliente errou (4xx); erro = o servidor ou a conexão falhou (5xx, erro).
-     Fundo a 16%: com mais, o texto da pílula fica abaixo de 4,5:1 no tema claro. */
-  --alf-tone-neutral-bg: color-mix(in srgb, currentColor 10%, transparent);
-  --alf-tone-neutral-fg: currentColor;
-  --alf-tone-attention-bg: color-mix(in srgb, var(--accent-bg-color) 16%, transparent);
-  --alf-tone-attention-fg: var(--accent-color);
-  --alf-tone-warning-bg: color-mix(in srgb, var(--warning-bg-color) 16%, transparent);
-  --alf-tone-warning-fg: var(--warning-color);
-  --alf-tone-error-bg: color-mix(in srgb, var(--error-bg-color) 16%, transparent);
-  --alf-tone-error-fg: var(--error-color);
+     Fundo a 16% (14% no erro): com mais, o texto da pílula fica abaixo de 4,5:1 no papel. */
+  --gt-tone-neutral-bg: color-mix(in srgb, currentColor 10%, transparent);
+  --gt-tone-neutral-fg: currentColor;
+  --gt-tone-attention-bg: color-mix(in srgb, var(--gt-jade) 16%, transparent);
+  --gt-tone-attention-fg: var(--accent-color);
+  --gt-tone-warning-bg: color-mix(in srgb, var(--warning-bg-color) 16%, transparent);
+  --gt-tone-warning-fg: var(--warning-color);
+  --gt-tone-error-bg: color-mix(in srgb, var(--error-bg-color) 14%, transparent);
+  --gt-tone-error-fg: var(--error-color);
 
   /* Texto secundário (tipo, contagens, rótulos de ficha). Mais forte que o .dim-label do
      libadwaita (55%): a 75% ele passa de 4,5:1 até sobre a seleção e as marcações. */
-  --alf-secondary-opacity: 75%;
+  --gt-secondary-opacity: 75%;
 
   /* Marcação manual de linhas: a paleta do GNOME, como fundo translúcido. */
-  --alf-mark-vermelho: var(--red-3);
-  --alf-mark-laranja: var(--orange-3);
-  --alf-mark-amarelo: var(--yellow-3);
-  --alf-mark-verde: var(--green-3);
-  --alf-mark-azul: var(--blue-3);
-  --alf-mark-roxo: var(--purple-3);
-  --alf-mark-cinza: var(--light-5);
-  --alf-mark-opacity: 24%; /* com mais, o texto secundário cai abaixo de 4,5:1 */
+  --gt-mark-vermelho: var(--red-3);
+  --gt-mark-laranja: var(--orange-3);
+  --gt-mark-amarelo: var(--yellow-3);
+  --gt-mark-verde: var(--green-3);
+  --gt-mark-azul: var(--blue-3);
+  --gt-mark-roxo: var(--purple-3);
+  --gt-mark-cinza: var(--light-5);
+  --gt-mark-opacity: 24%; /* com mais, o texto secundário cai abaixo de 4,5:1 */
 
   /* Gráfico de tempo: barras neutras; cor só na requisição atual e nas que falharam. */
-  --alf-chart-bar: color-mix(in srgb, currentColor 35%, transparent);
-  --alf-chart-current: var(--accent-bg-color);
-  --alf-chart-error: var(--error-bg-color);
+  --gt-chart-bar: color-mix(in srgb, currentColor 35%, transparent);
+  --gt-chart-current: var(--gt-jade);
+  --gt-chart-error: var(--error-bg-color);
 
   /* Medidas próprias. */
-  --alf-radius-tag: 6px;
-  --alf-stripe-width: 3px;
+  --gt-radius-tag: 6px;
+  --gt-stripe-width: 3px;
 }
 
 @media (prefers-contrast: more) {
   window > * {
-    --alf-secondary-opacity: 90%;
+    --gt-secondary-opacity: 90%;
   }
 }
 
-.alf-secondary {
-  opacity: var(--alf-secondary-opacity);
+.gt-secondary {
+  opacity: var(--gt-secondary-opacity);
 }
 
 /* Pílula de status. Só informa; não é clicável. O tom vem de flows.tone_of. */
-.alf-pill {
+.gt-pill {
   padding: 1px 6px;
-  border-radius: var(--alf-radius-tag);
-  background-color: var(--alf-tone-neutral-bg);
-  color: var(--alf-tone-neutral-fg);
+  border-radius: var(--gt-radius-tag);
+  background-color: var(--gt-tone-neutral-bg);
+  color: var(--gt-tone-neutral-fg);
   font-feature-settings: "tnum";
 }
-.alf-pill.attention {
-  background-color: var(--alf-tone-attention-bg);
-  color: var(--alf-tone-attention-fg);
+.gt-pill.attention {
+  background-color: var(--gt-tone-attention-bg);
+  color: var(--gt-tone-attention-fg);
 }
-.alf-pill.warning {
-  background-color: var(--alf-tone-warning-bg);
-  color: var(--alf-tone-warning-fg);
+.gt-pill.warning {
+  background-color: var(--gt-tone-warning-bg);
+  color: var(--gt-tone-warning-fg);
 }
-.alf-pill.error {
-  background-color: var(--alf-tone-error-bg);
-  color: var(--alf-tone-error-fg);
+.gt-pill.error {
+  background-color: var(--gt-tone-error-bg);
+  color: var(--gt-tone-error-fg);
 }
 
 /* Linha de requisição. O GTK não deixa estilizar a linha a partir do item, então quem
    pinta a linha é o conteúdo de cada célula: as células perdem o padding e a borda (que
    iriam deixar frestas) e o conteúdo, esticado até as bordas, leva as classes da linha. */
-columnview.alf-flows > listview > row > cell {
+columnview.gt-flows > listview > row > cell {
   padding: 0;
   border-left: none;
 }
-columnview.alf-flows > listview > row > cell > * {
+columnview.gt-flows > listview > row > cell > * {
   padding: 2px 6px;
 }
 
 /* A seleção usa --accent-color, que o libadwaita clareia no tema escuro: com
    --accent-bg-color (o padrão dele) a linha selecionada quase some no fundo escuro. */
-.alf-flows row:selected {
+.gt-flows row:selected {
   background-color: color-mix(in srgb, var(--accent-color) 24%, transparent);
 }
 
 /* Faixa na borda inicial: o app espera por você (pausada) ou a conexão falhou. Na lista,
    só o conteúdo da primeira célula visível a desenha; na barra de origens, a linha do host
    ou da pasta que tem uma requisição assim embaixo. */
-columnview.alf-flows > listview > row > cell:first-child > .alf-row-attention,
-listview.alf-origins > row > .alf-row-attention {
-  box-shadow: inset var(--alf-stripe-width) 0 var(--accent-color);
+columnview.gt-flows > listview > row > cell:first-child > .gt-row-attention,
+listview.gt-origins > row > .gt-row-attention {
+  box-shadow: inset var(--gt-stripe-width) 0 var(--accent-color);
 }
-columnview.alf-flows > listview > row > cell:first-child > .alf-row-error,
-listview.alf-origins > row > .alf-row-error {
+columnview.gt-flows > listview > row > cell:first-child > .gt-row-error,
+listview.gt-origins > row > .gt-row-error {
   /* As cores de texto (não as de fundo): a faixa precisa de 3:1 contra o fundo, e o
      vermelho de fundo do tema escuro fica abaixo disso. */
-  box-shadow: inset var(--alf-stripe-width) 0 var(--error-color);
+  box-shadow: inset var(--gt-stripe-width) 0 var(--error-color);
 }
 
 /* Barra de origens: linhas de navegação do libadwaita. O padding inicial passa da linha
    para o conteúdo, para a faixa encostar na borda. */
-listview.alf-origins > row {
+listview.gt-origins > row {
   padding-left: 0;
   min-height: 28px; /* mais densa que os 36 px do libadwaita: uma sessão passa de 60 hosts */
 }
-listview.alf-origins > row > treeexpander {
+listview.gt-origins > row > treeexpander {
   padding-left: 9px;
 }
 
 /* Marcação manual: translúcida, por cima da cor de seleção e de hover da linha, para se
    somar a elas em vez de apagá-las. */
-.alf-mark-vermelho {
-  background-color: color-mix(in srgb, var(--alf-mark-vermelho) var(--alf-mark-opacity), transparent);
+.gt-mark-vermelho {
+  background-color: color-mix(in srgb, var(--gt-mark-vermelho) var(--gt-mark-opacity), transparent);
 }
-.alf-mark-laranja {
-  background-color: color-mix(in srgb, var(--alf-mark-laranja) var(--alf-mark-opacity), transparent);
+.gt-mark-laranja {
+  background-color: color-mix(in srgb, var(--gt-mark-laranja) var(--gt-mark-opacity), transparent);
 }
-.alf-mark-amarelo {
-  background-color: color-mix(in srgb, var(--alf-mark-amarelo) var(--alf-mark-opacity), transparent);
+.gt-mark-amarelo {
+  background-color: color-mix(in srgb, var(--gt-mark-amarelo) var(--gt-mark-opacity), transparent);
 }
-.alf-mark-verde {
-  background-color: color-mix(in srgb, var(--alf-mark-verde) var(--alf-mark-opacity), transparent);
+.gt-mark-verde {
+  background-color: color-mix(in srgb, var(--gt-mark-verde) var(--gt-mark-opacity), transparent);
 }
-.alf-mark-azul {
-  background-color: color-mix(in srgb, var(--alf-mark-azul) var(--alf-mark-opacity), transparent);
+.gt-mark-azul {
+  background-color: color-mix(in srgb, var(--gt-mark-azul) var(--gt-mark-opacity), transparent);
 }
-.alf-mark-roxo {
-  background-color: color-mix(in srgb, var(--alf-mark-roxo) var(--alf-mark-opacity), transparent);
+.gt-mark-roxo {
+  background-color: color-mix(in srgb, var(--gt-mark-roxo) var(--gt-mark-opacity), transparent);
 }
-.alf-mark-cinza {
-  background-color: color-mix(in srgb, var(--alf-mark-cinza) var(--alf-mark-opacity), transparent);
+.gt-mark-cinza {
+  background-color: color-mix(in srgb, var(--gt-mark-cinza) var(--gt-mark-opacity), transparent);
 }
 
 /* Abas do detalhe: da largura do próprio texto (o mínimo de 100 px por aba do libadwaita
    faz as sete pedirem mais do que o painel tem) e planas, como o seletor embutido do
    libadwaita: só a aba aberta tem fundo, e as outras ficam em texto secundário. */
-stackswitcher.alf-tabs > button.text-button {
+stackswitcher.gt-tabs > button.text-button {
   min-width: 0;
   padding-left: 10px;
   padding-right: 10px;
@@ -163,26 +243,26 @@ stackswitcher.alf-tabs > button.text-button {
   background-color: transparent;
   font-weight: normal;
 }
-stackswitcher.alf-tabs > button.text-button:not(:checked) > label {
+stackswitcher.gt-tabs > button.text-button:not(:checked) > label {
   opacity: var(--dim-opacity);
 }
-stackswitcher.alf-tabs > button.text-button:hover {
+stackswitcher.gt-tabs > button.text-button:hover {
   background-color: color-mix(in srgb, currentColor 7%, transparent);
 }
-stackswitcher.alf-tabs > button.text-button:checked {
+stackswitcher.gt-tabs > button.text-button:checked {
   background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 /* Alternador de ferramenta (gravar, Throttle, Breakpoints, SSL, Só em foco): plano quando
    desligado e na cor da marca quando ligado, para o estado ser lido de relance. */
-button.alf-tool:checked,
-menubutton.alf-on > button {
+button.gt-tool:checked,
+menubutton.gt-on > button {
   /* Fundo a 12%: com mais, o texto na cor da marca fica abaixo de 4,5:1 no tema claro. */
-  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
+  background-color: color-mix(in srgb, var(--gt-jade) 12%, transparent);
   color: var(--accent-color);
 }
-button.alf-tool:checked:hover {
-  background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
+button.gt-tool:checked:hover {
+  background-color: color-mix(in srgb, var(--gt-jade) 18%, transparent);
 }
 
 /* The family owl in the empty session: 4 × its 16 px, whole pixels (Adwaita's status page icon is 128 px). */

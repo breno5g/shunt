@@ -39,10 +39,10 @@ class DescribeRowClasses:
 
     def test_keeps_the_manual_mark_next_to_the_stripe(self) -> None:
         paused = replace(ROW, color="verde", intercepted=True)
-        assert row_classes(paused) == ["alf-mark-verde", "alf-row-attention"]
+        assert row_classes(paused) == ["gt-mark-verde", "gt-row-attention"]
 
     def test_a_failed_connection_gets_the_error_stripe_but_a_5xx_does_not(self) -> None:
-        assert row_classes(replace(ROW, status="erro")) == ["alf-row-error"]
+        assert row_classes(replace(ROW, status="erro")) == ["gt-row-error"]
         assert row_classes(replace(ROW, status="503")) == []
 
 
@@ -63,8 +63,8 @@ class DescribeOriginTally:
 def test_every_highlight_colour_has_a_mark_style() -> None:
     styles = STYLE_FILE.read_text()
     for name in HIGHLIGHT_COLORS:
-        assert f"--alf-mark-{name}:" in styles
-        assert f".alf-mark-{name} " in styles
+        assert f"--gt-mark-{name}:" in styles
+        assert f".gt-mark-{name} " in styles
 
 
 def test_the_desktop_entry_names_an_icon_the_app_ships() -> None:

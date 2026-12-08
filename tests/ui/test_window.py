@@ -265,7 +265,7 @@ def test_browsing_filtering_and_inspecting(tmp_path: Path) -> None:
         )
         yield
         yield
-        assert list(browser.items[api].css_classes) == ["alf-mark-verde"]
+        assert list(browser.items[api].css_classes) == ["gt-mark-verde"]
         assert [node.name for node in browser._root.child_nodes()] == [a, "Outros hosts"]
         browser.only_focused.set_active(True)
         yield

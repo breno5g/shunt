@@ -16,12 +16,12 @@ from ..proxy.engine import FlowRow  # noqa: E402
 ROW_HEIGHT = 22
 LABEL_WIDTH = 260
 MAX_ROWS = 300
-# shortcut: o Cairo não lê variáveis CSS, então estes valores espelham --alf-chart-* de
+# shortcut: o Cairo não lê variáveis CSS, então estes valores espelham --gt-chart-* de
 # style.css (e o erro usa um vermelho só nos dois temas); troque por widgets com classe
 # quando o gráfico for redesenhado.
-BAR_ALPHA = 0.35  # --alf-chart-bar: a cor do texto a 35%
-CURRENT_COLOR = (0x1A / 255, 0x7A / 255, 0x72 / 255)  # --alf-chart-current
-ERROR_COLOR = (0xE0 / 255, 0x1B / 255, 0x24 / 255)  # --alf-chart-error
+BAR_ALPHA = 0.35  # --gt-chart-bar: a cor do texto a 35%
+CURRENT_COLOR = (0x1A / 255, 0x7A / 255, 0x72 / 255)  # --gt-chart-current
+ERROR_COLOR = (0xE0 / 255, 0x1B / 255, 0x24 / 255)  # --gt-chart-error
 
 
 def bar_span(row: FlowRow, first_start: float, total_seconds: float) -> tuple[float, float]:

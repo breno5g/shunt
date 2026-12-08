@@ -26,10 +26,10 @@ o ícone do app é um genérico do sistema (`network-workgroup-symbolic`).
 Sistema de design: `shunt/ui/style.css` (tokens e classes) sobre o libadwaita, que é a base.
 O guia, desenhado com os widgets do próprio app, abre com `.venv/bin/python design/guide.py`.
 As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python design/screens.py`.
-- Cor de destaque: uma só, verde-petróleo `#1a7a72`, nos dois temas. Vale dentro do app mesmo que o usuário tenha outra cor de destaque no sistema.
-- Ícone do app: um carimbo de inspeção, com o corpo no verde-petróleo da marca e a marca que ele deixa embaixo. Colorido (128 px, estilo GNOME) e simbólico, em `shunt/ui/icons/hicolor/`, com o nome `io.github.shunt`.
-- Fontes: as do sistema, nas classes do libadwaita. Mono só para o que veio do fio (detalhe, editores, comandos); a lista usa a fonte da interface.
-- Tema de alfândega (inspeção, liberado/retido): aparece no ícone e em detalhes, não em áreas grandes (assumido quanto à dose).
+- Família: Graticule (o design system em `~/Development/projects/design-system`), desde 2026-12-08. Superfícies grafite (escuro) e papel (claro), não as do libadwaita.
+- Cor de destaque: o jade da família, `#36c48f` no escuro. No papel a ação principal é quase preta e o jade fica como texto e nos tons (`#0c6e4c`, um pouco mais escuro que o da família, ver o registro). Vale dentro do app mesmo que o usuário tenha outra cor de destaque no sistema.
+- Ícone do app: o da família, um divisor de cabo desenhado em pontos (um cabo entra, dois saem, o desviado em jade), em `shunt/ui/icons/hicolor/` com o nome `io.github.shunt`; a fonte é o `app-icons.js` do design system.
+- Fontes: as da família, que o app traz (`shunt/ui/fonts`, SIL OFL, registradas só para o processo em `typefaces.py`): Hanken Grotesk na interface, Newsreader nos títulos (classe `gt-display`). Mono só para o que veio do fio (detalhe, editores, comandos). Números ao vivo e contagens em pontos (`dots.py`).
 
 ## Referências
 - Proxyman — pegar: status e método em pílulas legíveis de relance; barra lateral de origens (app/domínio); detalhe em abas claras (requisição/resposta, Header/Body/Query); lista limpa, com poucas colunas por padrão e host separado do caminho. Evitar: cara de macOS; barra de ferramentas cheia; muitas cores competindo na lista.
@@ -40,10 +40,10 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - Plataforma: Linux, GNOME/Wayland, GTK4 + libadwaita. Só desktop. Os tokens pedem GTK 4.16 / libadwaita 1.6 (variáveis CSS e color-mix); só testado em 4.22 / 1.9.
 - Claro e escuro, seguindo o sistema.
 - Um conjunto de ícones: os simbólicos do Adwaita. Ícone novo só no mesmo estilo.
-- Só widgets do libadwaita/GTK. Estilo próprio entra por CSS do GTK, nunca por widget reinventado.
+- Widgets do libadwaita/GTK como base, repaginados por CSS; componentes próprios onde fazem diferença (pontos, régua de tempo, bancada), sem perder o comportamento do GNOME: janela, teclado e leitor de tela.
 - Densidade: mais linhas por tela do que um app GNOME típico, sem voltar à barra lotada. Ações de uso frequente ficam visíveis.
 - Cor carrega significado e é escassa: só o que foge do esperado ganha cor (pausado, 4xx, 5xx, erro). Método HTTP e respostas 1xx–3xx ficam neutros.
-- Espaço na base 6 do GNOME: 3, 6, 12, 18, 24, 36 px.
+- Espaço no ritmo da família: 8 entre controles, 12 entre cards, 16 dentro de painéis e cards (escala 4, 8, 12, 16, 24, 32, 48).
 - Alto contraste e "reduzir animações" do sistema são respeitados; contraste AA (assumido).
 - Movimento: só as transições padrão do libadwaita (assumido).
 - Sem ícone de bandeja; o estado fica nos botões do topo (já decidido no README).
@@ -52,7 +52,7 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - 2026-11-18 — O design é feito direto no GTK: tokens em CSS do GTK, telas no próprio app, revisão por captura da janela real — nenhum adaptador do craft reproduz o libadwaita, e um mockup em HTML ou Figma teria de ser reimplementado. Os verbos do craft são mapeados à mão para o GTK.
 - 2026-11-18 — Uma única cor de destaque própria; o resto neutro — pedido "calmo", e "muitas cores" e "marca gritante" estão na lista do que evitar.
 - 2026-11-18 — Identidade por cor, ícone e detalhes, não por controles próprios — "nativo" e "nunca um app Electron fora do sistema".
-- 2026-11-18 — Fundações aprovadas: o libadwaita é o guia de base e é usado pelos nomes dele; só o que é nosso vira token `--alf-*` — duas camadas de nomes para a mesma coisa derivam uma da outra.
+- 2026-11-18 — Fundações aprovadas: o libadwaita é o guia de base e é usado pelos nomes dele; só o que é nosso vira token `--gt-*` — duas camadas de nomes para a mesma coisa derivam uma da outra.
 - 2026-11-18 — A cor do app vence a cor de destaque do sistema, e os tokens ficam em `window > *` — no GTK `:root` é a própria janela, e o `gtk.css` do usuário (o do Manjaro define maia) redefine o destaque ali com prioridade maior que a do app.
 - 2026-11-18 — Numa linha a cor tem três lugares e três donos: fundo = marcação manual; faixa na borda = pausada ou conexão falhou; pílula = o que o servidor respondeu — assim os três sinais convivem sem um esconder o outro. A faixa indica situação, não tipo de conteúdo: tipo pediria muitas cores.
 - 2026-11-18 — A seleção das listas de requisição usa `--accent-color` em vez do padrão do libadwaita — com o padrão, a linha selecionada quase sumia no tema escuro. É a única sobrescrita de um estado do libadwaita.
@@ -80,7 +80,7 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - 2026-11-19 — Estado escondido à vista: cada requisição que um breakpoint ligado pausaria tem um indicador (ícone de pausa, na cor da marca) no início da linha, e a barra de origens mostra o mesmo ícone nos hosts e pastas com uma requisição assim. As regras de host do menu (breakpoint, foco, não gravar, não interceptar SSL, bloquear) mostram uma marca quando já existem para aquela URL ou host, e clicar de novo as remove.
 - 2026-11-19 — Menus reorganizados: no clique direito, o mais usado no primeiro nível (Reenviar, Repetir, Breakpoint, Focar) e o resto em submenus (Este host, Mapear, Copiar, Salvar, Mais) — eram 27 itens num nível só. O menu principal segue o GNOME: sessão, configuração, sistema (Certificado raiz e Diagnóstico em submenus) e Atalhos de teclado. Novos atalhos: Ctrl+R reenviar, Ctrl+B breakpoint, Ctrl+K limpar, Ctrl+? atalhos.
 - 2026-11-19 — Auditoria de acessibilidade (leitor de tela pela AT-SPI, teclado, contraste WCAG, alto contraste, texto a 150%). Corrigido: nomes para a busca, as listas e o botão de gravar; marcação colorida dita também em texto; Shift+F10 e a tecla Menu abrem o menu de contexto; Tab entra e sai das listas (as setas andam entre as linhas) e não para em cada valor da Visão geral; colunas medidas na fonte em uso, não em pixels.
-- 2026-11-19 — Contraste: texto secundário em `.alf-secondary` (75%, 90% em alto contraste) em vez do `.dim-label` do libadwaita (55%), que ficava em 3,2:1 no tema claro; fundos das pílulas a 16%, das marcações a 24% e das ferramentas ligadas a 12%; faixas nas cores de texto (`--accent-color`, `--error-color`), porque o vermelho de fundo do tema escuro ficava abaixo de 3:1. O teste `tests/ui/test_contrast.py` recalcula tudo a partir do style.css.
+- 2026-11-19 — Contraste: texto secundário em `.gt-secondary` (75%, 90% em alto contraste) em vez do `.dim-label` do libadwaita (55%), que ficava em 3,2:1 no tema claro; fundos das pílulas a 16%, das marcações a 24% e das ferramentas ligadas a 12%; faixas nas cores de texto (`--accent-color`, `--error-color`), porque o vermelho de fundo do tema escuro ficava abaixo de 3:1. O teste `tests/ui/test_contrast.py` recalcula tudo a partir do style.css.
 - 2026-11-19 — i18n com o gettext da biblioteca padrão: o português é o texto-fonte e o inglês a primeira tradução (`po/en.po`); a língua é a do sistema. A função se chama `tr`, não `_`, porque o código usa `_` como variável descartável. Valores que ficam salvos (cores de destaque, "nenhuma", o perfil personalizado, os títulos das colunas escondidas) continuam no original e só são traduzidos ao aparecer. Os logs ficam em português, para suporte. Com isso, os quatro pedidos de 2026-11-18 (estado escondido à vista, menus, acessibilidade, i18n) estão feitos.
 - 2026-12-08 — Renamed Alfândega → Shunt, as part of the Graticule app family (see ~/Development/projects/design-system/DESIGN.md).
 
@@ -95,3 +95,7 @@ As pranchas da janela principal, uma por estado, abrem com `.venv/bin/python des
 - No gráfico de tempo, 4xx conta como falha (vermelho); na pílula é aviso. Qual vale?
 - Tela de exportação do gráfico usa fundo branco fixo (`chart.py`): continua assim?
 - Suportar libadwaita abaixo de 1.6 (Ubuntu 24.04 LTS)? Hoje não: as variáveis CSS não existem lá.
+- 2026-12-08 — Repaginação na família Graticule, direção "A + C" (Console com a Bancada), escolhida entre quatro direções estruturais depois de o fluxo do Charles ser apontado como o que não pode mudar: os três painéis, a árvore de origens, o filtro acima da lista, as abas do detalhe e o breakpoint editado no detalhe ficam; mudam as superfícies, as fontes, a cor, e entram componentes próprios. Feita em fases; esta é a das fundações.
+- 2026-12-08 — Fundações: tokens da família nos blocos `window.gt-dark` e `window.gt-light` (a janela segue o Adw.StyleManager: com o esquema forçado, o prefers-color-scheme do GTK não o acompanha); prefixo `gt-` no lugar de `alf-`; fontes da família no app; contagens das origens e o contador de pausadas em pontos.
+- 2026-12-08 — Jade-texto no papel `#0c6e4c` em vez do `#0f7a54` da família, e fundo do tom de erro a 14%: sobre os tingidos de jade e de erro, no papel `#f6f4ef`, o contraste caía para 4,2 e 4,5:1 (`tests/ui/test_contrast.py`, que agora lê os tokens da família do style.css).
+
