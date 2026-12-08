@@ -20,6 +20,7 @@ window {
   font-family: "Hanken Grotesk", sans-serif;
 }
 windowtitle .title,
+statuspage .title,
 .gt-display {
   font-family: "Newsreader", serif;
   font-weight: 500;
@@ -268,4 +269,36 @@ button.gt-tool:checked:hover {
 /* The family owl in the empty session: 4 × its 16 px, whole pixels (Adwaita's status page icon is 128 px). */
 statuspage.owl-page > scrolledwindow > viewport > box > clamp > box > .icon {
   -gtk-icon-size: 64px;
+}
+
+/* O título do detalhe em palavras ("Not found"): Newsreader, a última palavra em itálico e na
+   cor do tom da requisição (aviso, erro ou pausada). */
+.gt-headline {
+  font-size: 26px;
+}
+.gt-emphasis {
+  font-style: italic;
+}
+.gt-emphasis.attention {
+  color: var(--gt-tone-attention-fg);
+}
+.gt-emphasis.warning {
+  color: var(--gt-tone-warning-fg);
+}
+.gt-emphasis.error {
+  color: var(--gt-tone-error-fg);
+}
+
+/* Rótulo de seção da família (11 px, 600, espaçado; a caixa alta vem do texto: o GTK não tem
+   text-transform). */
+.gt-caps {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: var(--gt-secondary-opacity);
+}
+
+/* A bancada: os dois cards de mensagem; o respiro de dentro vem das margens dos filhos. */
+.gt-bench-card {
+  padding: 10px;
 }

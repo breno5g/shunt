@@ -181,22 +181,37 @@ class MessageEditor(Gtk.Box):
         self.view = text_view()
         self.buffer = self.view.get_buffer()
         self.stack = Gtk.Stack()
-        self.stack.add_titled(scrolled(self.view), "raw", "Bruto")
+        self.stack.add_titled(scrolled(self.view), "raw", tr("Bruto"))
         for name, title, _, _ in parts:
             self._tables[name] = PairTable(lambda pairs, part=name: self._write_part(part, pairs))
             self.stack.add_titled(self._tables[name], name, title)
         self.stack.connect("notify::visible-child-name", lambda *_: self._load_table())
-        format_json = Gtk.Button(label=tr("Formatar JSON"), tooltip_text=tr("Reindenta o corpo"))
-        format_json.connect("clicked", lambda _b: self._format_json())
-        edit_body = Gtk.Button(
-            label=tr("Editar corpo…"),
-            tooltip_text=tr("Edita corpos binários AMF ou Protobuf por campo"),
-        )
-        edit_body.connect("clicked", lambda _b: on_edit_body(self))
-        bar = Gtk.Box(spacing=6, margin_start=6, margin_end=6, margin_bottom=6)
+        # As ferramentas do corpo ficam num menu: na bancada, ao lado das abas, os dois botões
+        # espremiam as abas até sumirem.
+        tools = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        menu = Gtk.Popover(child=tools)
+        for label, tip, handler in (
+            (tr("Formatar JSON"), tr("Reindenta o corpo"), lambda _b: self._format_json()),
+            (
+                tr("Editar corpo…"),
+                tr("Edita corpos binários AMF ou Protobuf por campo"),
+                lambda _b: on_edit_body(self),
+            ),
+        ):
+            button = Gtk.Button(label=label, tooltip_text=tip, css_classes=["flat"])
+            button.connect("clicked", handler)
+            button.connect("clicked", lambda _b: menu.popdown())
+            tools.append(button)
+        bar = Gtk.Box(spacing=8, margin_start=6, margin_end=6)
         bar.append(compact_tabs(self.stack)[1])
-        bar.append(edit_body)
-        bar.append(format_json)
+        bar.append(
+            Gtk.MenuButton(
+                icon_name="view-more-symbolic",
+                popover=menu,
+                css_classes=["flat"],
+                tooltip_text=tr("Ferramentas do corpo"),
+            )
+        )
         self.append(bar)
         self.append(self.stack)
 
@@ -253,6 +268,18 @@ class MessageEditor(Gtk.Box):
             self.stack.set_visible_child_name("raw")
 
 
+def _summary(text: str) -> str:
+    """O resumo de uma mensagem no alto do seu card: "7 cabeçalhos · 312 bytes"."""
+    if not text.strip():
+        return ""
+    message = http_text.parse(text)
+    headers = len(message.headers)
+    parts = [tr("1 cabeçalho") if headers == 1 else tr("{n} cabeçalhos").format(n=headers)]
+    size = len(message.body.encode())
+    parts.append(GLib.format_size(size) if size else tr("sem corpo"))
+    return " · ".join(parts)
+
+
 class DetailPanel(Gtk.Box):
     """Abas de detalhe. `on_view_changed` pede uma nova leitura; `on_save_notes` grava a nota."""
 
@@ -265,6 +292,7 @@ class DetailPanel(Gtk.Box):
         on_edit_body: Callable[[MessageEditor], None] = lambda editor: None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.focused_side: Side = "response"
         # A árvore é feita aqui na interface; os outros formatos vêm do motor.
         self._view_names = [*view_names[:1], TREE_VIEW, *view_names[1:]]
         self.tree = BodyTreeView()
@@ -297,11 +325,36 @@ class DetailPanel(Gtk.Box):
         notes_page.append(scrolled(self.notes))
         notes_page.append(save_notes)
 
+        # A bancada (Contents, como no Charles): requisição e resposta lado a lado, cada uma num
+        # card com um resumo; abaixo de 1280 px a janela as empilha (window.py, breakpoint).
+        self.request_meta = Gtk.Label(
+            css_classes=["gt-secondary"], ellipsize=Pango.EllipsizeMode.END
+        )
+        self.response_meta = Gtk.Label(
+            css_classes=["gt-secondary"], ellipsize=Pango.EllipsizeMode.END
+        )
+        self.bench = Gtk.Box(spacing=12, homogeneous=True, margin_start=12, margin_end=12)
+        for title, meta, editor in (
+            (tr("Requisição"), self.request_meta, self.request),
+            (tr("Resposta"), self.response_meta, self.response),
+        ):
+            head = Gtk.Box(spacing=12, margin_start=6, margin_end=6, margin_top=6)
+            head.append(
+                Gtk.Label(label=title.upper(), xalign=0, hexpand=True, css_classes=["gt-caps"])
+            )
+            head.append(meta)
+            card = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                spacing=8,
+                css_classes=["card", "gt-bench-card"],
+            )
+            card.append(head)
+            card.append(editor)
+            self.bench.append(card)
         self.stack = Gtk.Stack()
         for name, title, page in (
             ("overview", tr("Visão geral"), scrolled(self.overview)),
-            ("request", tr("Requisição"), self.request),
-            ("response", tr("Resposta"), self.response),
+            ("contents", tr("Conteúdo"), self.bench),
             ("pretty", tr("Visualização"), pretty_page),
             ("websocket", "WebSocket", scrolled(self.websocket)),
             ("notes", tr("Notas"), notes_page),
@@ -343,6 +396,8 @@ class DetailPanel(Gtk.Box):
         ):
             if not (keep_edits and editor.buffer.get_modified()):
                 editor.set_text(text)
+        self.request_meta.set_label(_summary(detail.request) if detail else "")
+        self.response_meta.set_label(_summary(detail.response) if detail else "")
         notes = self.notes.get_buffer()
         if not (keep_edits and notes.get_modified()):
             notes.set_text(detail.notes if detail else "")
@@ -352,6 +407,20 @@ class DetailPanel(Gtk.Box):
             self._show_tree(detail)
         if detail is None and summary:
             self.stack.set_visible_child_name("overview")
+
+    def focus_side(self, side: Side) -> None:
+        """Abre a bancada no lado que espera por você (o pausado)."""
+        self.stack.set_visible_child_name("contents")
+        self.focused_side = side
+        (self.request if side == "request" else self.response).view.grab_focus()
+
+    def active_editor(self) -> MessageEditor:
+        """O editor em que se está trabalhando: o com o foco, senão o último aberto."""
+        if self.request.view.has_focus():
+            return self.request
+        if self.response.view.has_focus():
+            return self.response
+        return self.request if self.focused_side == "request" else self.response
 
     def mark_sent(self) -> None:
         """A edição foi aplicada: os editores voltam a acompanhar o estado do flow."""

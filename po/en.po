@@ -3,12 +3,50 @@ msgid ""
 msgstr ""
 "Project-Id-Version: shunt\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 16:26-0300\n"
+"POT-Creation-Date: 2026-12-08 16:43-0300\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: shunt/core/headline.py:32
+msgid "antes de entregar"
+msgstr "before delivering"
+
+#: shunt/core/headline.py:32
+msgid "antes de enviar"
+msgstr "before sending"
+
+#: shunt/core/headline.py:33
+msgid "Pausada"
+msgstr "Paused"
+
+#: shunt/core/headline.py:33
+msgid "Um breakpoint a parou. Edite e continue."
+msgstr "A breakpoint stopped it. Edit it and continue."
+
+#: shunt/core/headline.py:35
+msgid "Sem"
+msgstr "No"
+
+#: shunt/core/headline.py:35 shunt/core/headline.py:37
+#: shunt/core/settings.py:77 shunt/ui/window.py:995
+msgid "resposta"
+msgstr "response"
+
+#: shunt/core/headline.py:35
+msgid "A conexão falhou antes da resposta."
+msgstr "The connection failed before the response."
+
+#: shunt/core/headline.py:37
+msgid "Esperando a"
+msgstr "Waiting for the"
+
+#: shunt/core/headline.py:42 shunt/proxy/charles_io.py:41
+#: shunt/proxy/engine.py:127 shunt/ui/flows.py:355
+msgid "Status"
+msgstr "Status"
 
 #: shunt/cli.py:17
 msgid "shunt convert"
@@ -567,13 +605,9 @@ msgstr "Pause on the response"
 msgid "Ativo"
 msgstr "Enabled"
 
-#: shunt/core/settings.py:77 shunt/ui/window.py:855
+#: shunt/core/settings.py:77 shunt/ui/window.py:995
 msgid "requisição"
 msgstr "request"
-
-#: shunt/core/settings.py:77 shunt/ui/window.py:855
-msgid "resposta"
-msgstr "response"
 
 #: shunt/core/settings.py:80
 msgid "nenhuma fase"
@@ -583,7 +617,7 @@ msgstr "no phase"
 msgid "Ativar breakpoints"
 msgstr "Enable breakpoints"
 
-#: shunt/core/settings.py:86 shunt/core/settings.py:489 shunt/ui/window.py:428
+#: shunt/core/settings.py:86 shunt/core/settings.py:489 shunt/ui/window.py:481
 msgid "Breakpoints"
 msgstr "Breakpoints"
 
@@ -979,7 +1013,7 @@ msgstr "Extra list columns: value of these headers"
 msgid "Colunas escondidas na lista"
 msgstr "Hidden list columns"
 
-#: shunt/core/settings.py:429 shunt/ui/detail.py:307 shunt/ui/flows.py:362
+#: shunt/core/settings.py:429 shunt/ui/detail.py:360 shunt/ui/flows.py:362
 msgid "Notas"
 msgstr "Notes"
 
@@ -1043,7 +1077,7 @@ msgstr "Rewrite"
 msgid "Mirror"
 msgstr "Mirror"
 
-#: shunt/core/settings.py:500 shunt/ui/window.py:334
+#: shunt/core/settings.py:500 shunt/ui/window.py:387
 msgid "Throttle"
 msgstr "Throttle"
 
@@ -1219,10 +1253,6 @@ msgstr "Could not write {name}: {valor}"
 #, python-brace-format
 msgid "Não foi possível gravar {name}: {error}"
 msgstr "Could not write {name}: {error}"
-
-#: shunt/proxy/charles_io.py:41 shunt/proxy/engine.py:127 shunt/ui/flows.py:355
-msgid "Status"
-msgstr "Status"
 
 #: shunt/proxy/charles_io.py:42 shunt/proxy/engine.py:126 shunt/ui/flows.py:354
 msgid "Método"
@@ -1652,7 +1682,7 @@ msgstr "Turn on"
 msgid "Desligar"
 msgstr "Turn off"
 
-#: shunt/proxy/remote_control.py:190 shunt/ui/window.py:613
+#: shunt/proxy/remote_control.py:190 shunt/ui/window.py:751
 msgid "pausada"
 msgstr "paused"
 
@@ -1941,7 +1971,7 @@ msgid "Este pacote AMF não tem valores editáveis."
 msgstr "This AMF packet has no editable values."
 
 #: shunt/ui/amf_editor.py:90 shunt/ui/profiles_dialog.py:69
-#: shunt/ui/settings_dialog.py:44 shunt/ui/window.py:948
+#: shunt/ui/settings_dialog.py:44 shunt/ui/window.py:1088
 msgid "Aplicar"
 msgstr "Apply"
 
@@ -1985,23 +2015,31 @@ msgstr "Add"
 msgid "nome"
 msgstr "name"
 
-#: shunt/ui/detail.py:189
+#: shunt/ui/detail.py:184
+msgid "Bruto"
+msgstr "Raw"
+
+#: shunt/ui/detail.py:194
 msgid "Formatar JSON"
 msgstr "Format JSON"
 
-#: shunt/ui/detail.py:189
+#: shunt/ui/detail.py:194
 msgid "Reindenta o corpo"
 msgstr "Re-indents the body"
 
-#: shunt/ui/detail.py:192
+#: shunt/ui/detail.py:196
 msgid "Editar corpo…"
 msgstr "Edit body…"
 
-#: shunt/ui/detail.py:193
+#: shunt/ui/detail.py:197
 msgid "Edita corpos binários AMF ou Protobuf por campo"
 msgstr "Edits binary AMF or Protobuf bodies field by field"
 
-#: shunt/ui/detail.py:221
+#: shunt/ui/detail.py:212
+msgid "Ferramentas do corpo"
+msgstr "Body tools"
+
+#: shunt/ui/detail.py:236
 #, python-brace-format
 msgid ""
 "<corpo binário editado: {len} bytes; vai assim ao continuar ou reenviar>"
@@ -2009,44 +2047,61 @@ msgstr ""
 "<edited binary body: {len} bytes; it goes like this when you continue or "
 "resend>"
 
-#: shunt/ui/detail.py:251
+#: shunt/ui/detail.py:266
 #, python-brace-format
 msgid "Corrija o texto bruto antes de usar a tabela: {error}"
 msgstr "Fix the raw text before using the table: {error}"
 
-#: shunt/ui/detail.py:279 shunt/ui/detail.py:304 shunt/ui/flow_actions.py:166
+#: shunt/ui/detail.py:277
+msgid "1 cabeçalho"
+msgstr "1 header"
+
+#: shunt/ui/detail.py:277
+#, python-brace-format
+msgid "{n} cabeçalhos"
+msgstr "{n} headers"
+
+#: shunt/ui/detail.py:279
+msgid "sem corpo"
+msgstr "no body"
+
+#: shunt/ui/detail.py:307 shunt/ui/detail.py:339 shunt/ui/flow_actions.py:166
 msgid "Resposta"
 msgstr "Response"
 
-#: shunt/ui/detail.py:279 shunt/ui/detail.py:303 shunt/ui/flow_actions.py:165
+#: shunt/ui/detail.py:307 shunt/ui/detail.py:338 shunt/ui/flow_actions.py:165
 msgid "Requisição"
 msgstr "Request"
 
-#: shunt/ui/detail.py:293
+#: shunt/ui/detail.py:321
 msgid "Salvar nota"
 msgstr "Save note"
 
-#: shunt/ui/detail.py:302
+#: shunt/ui/detail.py:356
 msgid "Visão geral"
 msgstr "Overview"
 
-#: shunt/ui/detail.py:305
+#: shunt/ui/detail.py:357
+msgid "Conteúdo"
+msgstr "Contents"
+
+#: shunt/ui/detail.py:358
 msgid "Visualização"
 msgstr "View"
 
-#: shunt/ui/detail.py:308
+#: shunt/ui/detail.py:361
 msgid "Gráfico"
 msgstr "Chart"
 
-#: shunt/ui/detail.py:363
+#: shunt/ui/detail.py:432
 msgid "O corpo não é JSON, XML nem AMF."
 msgstr "The body is not JSON, XML or AMF."
 
-#: shunt/ui/detail.py:367
+#: shunt/ui/detail.py:436
 msgid "Pacote AMF grande demais para a árvore; use o formato hex dump."
 msgstr "AMF packet too large for the tree; use the hex dump format."
 
-#: shunt/ui/flow_actions.py:57 shunt/ui/window.py:59
+#: shunt/ui/flow_actions.py:57 shunt/ui/window.py:60
 msgid "Breakpoint nesta URL"
 msgstr "Breakpoint on this URL"
 
@@ -2129,7 +2184,7 @@ msgid "Copiar"
 msgstr "Copy"
 
 #: shunt/ui/flow_actions.py:116 shunt/ui/profiles_dialog.py:86
-#: shunt/ui/window.py:1134
+#: shunt/ui/window.py:1274
 msgid "Salvar"
 msgstr "Save"
 
@@ -2137,7 +2192,7 @@ msgstr "Save"
 msgid "Mais"
 msgstr "More"
 
-#: shunt/ui/flow_actions.py:161 shunt/ui/window.py:498
+#: shunt/ui/flow_actions.py:161 shunt/ui/window.py:552
 msgid "Reenviar"
 msgstr "Resend"
 
@@ -2214,7 +2269,7 @@ msgid "Remover as outras"
 msgstr "Remove the others"
 
 #: shunt/ui/flow_actions.py:271 shunt/ui/flow_actions.py:358
-#: shunt/ui/window.py:703 shunt/ui/window.py:1133 shunt/ui/window.py:1163
+#: shunt/ui/window.py:841 shunt/ui/window.py:1273 shunt/ui/window.py:1303
 msgid "Cancelar"
 msgstr "Cancel"
 
@@ -2273,7 +2328,7 @@ msgstr "Repeat request"
 msgid "Envia a requisição como está no editor."
 msgstr "Sends the request as it is in the editor."
 
-#: shunt/ui/flow_actions.py:359 shunt/ui/window.py:991
+#: shunt/ui/flow_actions.py:359 shunt/ui/window.py:1131
 msgid "Enviar"
 msgstr "Send"
 
@@ -2300,45 +2355,45 @@ msgstr "{len} requests copied"
 msgid "{copy_to_session} requisições coladas"
 msgstr "{copy_to_session} requests pasted"
 
-#: shunt/ui/flow_actions.py:465
+#: shunt/ui/flow_actions.py:461
 msgid "Selecione o trecho em Base64 no editor"
 msgstr "Select the Base64 text in the editor"
 
-#: shunt/ui/flow_actions.py:472
+#: shunt/ui/flow_actions.py:468
 msgid "O trecho selecionado não é Base64 válido"
 msgstr "The selected text is not valid Base64"
 
-#: shunt/ui/flow_actions.py:487
+#: shunt/ui/flow_actions.py:483
 msgid "Validação W3C"
 msgstr "W3C validation"
 
-#: shunt/ui/flow_actions.py:492
+#: shunt/ui/flow_actions.py:488
 msgid "Nenhum problema encontrado."
 msgstr "No problems found."
 
-#: shunt/ui/flow_actions.py:497
+#: shunt/ui/flow_actions.py:493
 msgid "Validar resposta"
 msgstr "Validate response"
 
-#: shunt/ui/flow_actions.py:498
+#: shunt/ui/flow_actions.py:494
 #, python-brace-format
 msgid "O corpo desta resposta será enviado para {W3C_VALIDATOR}."
 msgstr "The body of this response will be sent to {W3C_VALIDATOR}."
 
-#: shunt/ui/flow_actions.py:501
+#: shunt/ui/flow_actions.py:497
 msgid "Enviar e validar"
 msgstr "Send and validate"
 
-#: shunt/ui/flow_actions.py:516
+#: shunt/ui/flow_actions.py:512
 #, python-brace-format
 msgid "Gist publicado; endereço copiado: {url}"
 msgstr "Gist published; address copied: {url}"
 
-#: shunt/ui/flow_actions.py:519
+#: shunt/ui/flow_actions.py:515
 msgid "Publicar como Gist"
 msgstr "Publish as Gist"
 
-#: shunt/ui/flow_actions.py:521
+#: shunt/ui/flow_actions.py:517
 msgid ""
 "A requisição e a resposta, como estão nos editores, serão publicadas num "
 "Gist secreto da sua conta do GitHub (pelo comando gh). Confira se não há "
@@ -2348,11 +2403,11 @@ msgstr ""
 "in a secret Gist on your GitHub account (through the gh command). Make sure "
 "they contain no secrets."
 
-#: shunt/ui/flow_actions.py:525
+#: shunt/ui/flow_actions.py:521
 msgid "Publicar"
 msgstr "Publish"
 
-#: shunt/ui/flows.py:19 shunt/ui/window.py:57
+#: shunt/ui/flows.py:19 shunt/ui/window.py:58
 msgid "Filtrar requisições"
 msgstr "Filter requests"
 
@@ -2386,7 +2441,7 @@ msgstr "paused"
 msgid "Marcada de {color}"
 msgstr "Marked {color}"
 
-#: shunt/ui/flows.py:161 shunt/ui/flows.py:565
+#: shunt/ui/flows.py:161 shunt/ui/flows.py:568 shunt/ui/window.py:576
 msgid "Requisições"
 msgstr "Requests"
 
@@ -2438,48 +2493,48 @@ msgstr "Time"
 msgid "uma nota de algumas palavras"
 msgstr "a note of a few words"
 
-#: shunt/ui/flows.py:379
+#: shunt/ui/flows.py:381
 msgid "Há breakpoint ligado para requisições daqui"
 msgstr "A breakpoint is on for requests from here"
 
-#: shunt/ui/flows.py:464 shunt/ui/flows.py:697
+#: shunt/ui/flows.py:467 shunt/ui/flows.py:710
 msgid "Só em foco"
 msgstr "Focused only"
 
-#: shunt/ui/flows.py:465
+#: shunt/ui/flows.py:468
 msgid "Mostrar só os hosts em foco"
 msgstr "Show only the focused hosts"
 
-#: shunt/ui/flows.py:471
+#: shunt/ui/flows.py:474
 msgid "Ordenar as origens por nome"
 msgstr "Sort origins by name"
 
-#: shunt/ui/flows.py:492
+#: shunt/ui/flows.py:495
 msgid "Mostrar ou esconder as origens"
 msgstr "Show or hide the origins"
 
-#: shunt/ui/flows.py:501
+#: shunt/ui/flows.py:504
 msgid "Colunas da lista"
 msgstr "List columns"
 
-#: shunt/ui/flows.py:536
+#: shunt/ui/flows.py:539
 msgid "Origens"
 msgstr "Origins"
 
-#: shunt/ui/flows.py:585
+#: shunt/ui/flows.py:588
 msgid "Limpar filtro"
 msgstr "Clear filter"
 
-#: shunt/ui/flows.py:692
+#: shunt/ui/flows.py:705
 #, python-brace-format
 msgid "Nenhuma requisição corresponde a “{text}”"
 msgstr "No requests match “{text}”"
 
-#: shunt/ui/flows.py:694
+#: shunt/ui/flows.py:707
 msgid "Nenhuma requisição neste recorte"
 msgstr "No requests in this selection"
 
-#: shunt/ui/flows.py:696
+#: shunt/ui/flows.py:709
 #, python-brace-format
 msgid "Origem: {label}"
 msgstr "Origin: {label}"
@@ -2554,7 +2609,7 @@ msgstr "Delete"
 msgid "Salvar as configurações atuais"
 msgstr "Save the current settings"
 
-#: shunt/ui/settings_dialog.py:44 shunt/ui/window.py:66
+#: shunt/ui/settings_dialog.py:44 shunt/ui/window.py:67
 msgid "Configurações"
 msgstr "Settings"
 
@@ -2562,75 +2617,75 @@ msgstr "Settings"
 msgid "Valor"
 msgstr "Value"
 
-#: shunt/ui/window.py:49
+#: shunt/ui/window.py:50
 msgid "Pausar por filtro"
 msgstr "Pause by filter"
 
-#: shunt/ui/window.py:51
+#: shunt/ui/window.py:52
 msgid "~q só a requisição, ~s só a resposta. Enter aplica; vazio desliga."
 msgstr "~q request only, ~s response only. Enter applies; empty turns it off."
 
-#: shunt/ui/window.py:58
+#: shunt/ui/window.py:59
 msgid "Reenviar a requisição aberta"
 msgstr "Resend the open request"
 
-#: shunt/ui/window.py:60
+#: shunt/ui/window.py:61
 msgid "Remover as selecionadas"
 msgstr "Remove the selected"
 
-#: shunt/ui/window.py:61 shunt/ui/window.py:327
+#: shunt/ui/window.py:62 shunt/ui/window.py:380
 msgid "Limpar a sessão"
 msgstr "Clear the session"
 
-#: shunt/ui/window.py:62 shunt/ui/window.py:356
+#: shunt/ui/window.py:63 shunt/ui/window.py:409
 msgid "Nova sessão"
 msgstr "New session"
 
-#: shunt/ui/window.py:63
+#: shunt/ui/window.py:64
 msgid "Abrir sessão"
 msgstr "Open session"
 
-#: shunt/ui/window.py:64
+#: shunt/ui/window.py:65
 msgid "Salvar sessão"
 msgstr "Save session"
 
-#: shunt/ui/window.py:65 shunt/ui/window.py:991
+#: shunt/ui/window.py:66 shunt/ui/window.py:1131
 msgid "Nova requisição"
 msgstr "New request"
 
-#: shunt/ui/window.py:67 shunt/ui/window.py:379
+#: shunt/ui/window.py:68 shunt/ui/window.py:432
 msgid "Atalhos de teclado"
 msgstr "Keyboard shortcuts"
 
-#: shunt/ui/window.py:116
+#: shunt/ui/window.py:117
 msgid "Retomar a gravação"
 msgstr "Resume recording"
 
-#: shunt/ui/window.py:118
+#: shunt/ui/window.py:119
 msgid "Copiar endereço do proxy"
 msgstr "Copy proxy address"
 
-#: shunt/ui/window.py:120
+#: shunt/ui/window.py:121
 msgid "Copiar comando de instalação do certificado"
 msgstr "Copy certificate install command"
 
-#: shunt/ui/window.py:125
+#: shunt/ui/window.py:126
 msgid "Usar como proxy do sistema"
 msgstr "Use as system proxy"
 
-#: shunt/ui/window.py:146
+#: shunt/ui/window.py:147
 msgid "Gravação pausada"
 msgstr "Recording paused"
 
-#: shunt/ui/window.py:148
+#: shunt/ui/window.py:149
 msgid "Coruja, acordada"
 msgstr "Owl, awake"
 
-#: shunt/ui/window.py:148
+#: shunt/ui/window.py:149
 msgid "Coruja, cochilando"
 msgstr "Owl, asleep"
 
-#: shunt/ui/window.py:151
+#: shunt/ui/window.py:152
 #, python-brace-format
 msgid ""
 "Aponte o navegador ou o app para o proxy em {address}.\n"
@@ -2639,311 +2694,311 @@ msgstr ""
 "Point the browser or the app to the proxy at {address}.\n"
 "To see HTTPS, install Shunt's certificate in the system (just once)."
 
-#: shunt/ui/window.py:155
+#: shunt/ui/window.py:156
 msgid "Nada é registrado enquanto a gravação está pausada."
 msgstr "Nothing is recorded while recording is paused."
 
-#: shunt/ui/window.py:257 shunt/ui/window.py:368
+#: shunt/ui/window.py:270 shunt/ui/window.py:421
 msgid "Copiar comando de instalação"
 msgstr "Copy install command"
 
-#: shunt/ui/window.py:260
+#: shunt/ui/window.py:273
 msgid "Liberar este endereço"
 msgstr "Allow this address"
 
-#: shunt/ui/window.py:314
+#: shunt/ui/window.py:367
 msgid "Shunt"
 msgstr "Shunt"
 
-#: shunt/ui/window.py:314
+#: shunt/ui/window.py:367
 msgid "proxy iniciando…"
 msgstr "proxy starting…"
 
-#: shunt/ui/window.py:320 shunt/ui/window.py:665
+#: shunt/ui/window.py:373 shunt/ui/window.py:803
 msgid "Gravando — clique para pausar"
 msgstr "Recording — click to pause"
 
-#: shunt/ui/window.py:323
+#: shunt/ui/window.py:376
 msgid "Gravar"
 msgstr "Record"
 
-#: shunt/ui/window.py:335
+#: shunt/ui/window.py:388
 msgid "Simular rede lenta"
 msgstr "Simulate a slow network"
 
-#: shunt/ui/window.py:342
+#: shunt/ui/window.py:395
 msgid "Interceptar HTTPS (SSL Proxying)"
 msgstr "Intercept HTTPS (SSL Proxying)"
 
-#: shunt/ui/window.py:357
+#: shunt/ui/window.py:410
 msgid "Abrir sessão…"
 msgstr "Open session…"
 
-#: shunt/ui/window.py:358
+#: shunt/ui/window.py:411
 msgid "Salvar sessão…"
 msgstr "Save session…"
 
-#: shunt/ui/window.py:359
+#: shunt/ui/window.py:412
 msgid "Exportar selecionadas…"
 msgstr "Export selected…"
 
-#: shunt/ui/window.py:360
+#: shunt/ui/window.py:413
 msgid "Exportar gráfico…"
 msgstr "Export chart…"
 
-#: shunt/ui/window.py:361
+#: shunt/ui/window.py:414
 msgid "Nova requisição…"
 msgstr "New request…"
 
-#: shunt/ui/window.py:362
+#: shunt/ui/window.py:415
 msgid "Configurações…"
 msgstr "Settings…"
 
-#: shunt/ui/window.py:363
+#: shunt/ui/window.py:416
 msgid "Perfis…"
 msgstr "Profiles…"
 
-#: shunt/ui/window.py:364
+#: shunt/ui/window.py:417
 msgid "Importar configurações…"
 msgstr "Import settings…"
 
-#: shunt/ui/window.py:365
+#: shunt/ui/window.py:418
 msgid "Exportar configurações…"
 msgstr "Export settings…"
 
-#: shunt/ui/window.py:366
+#: shunt/ui/window.py:419
 msgid "Salvar…"
 msgstr "Save…"
 
-#: shunt/ui/window.py:367
+#: shunt/ui/window.py:420
 msgid "Importar…"
 msgstr "Import…"
 
-#: shunt/ui/window.py:369
+#: shunt/ui/window.py:422
 msgid "Gerar um novo…"
 msgstr "Generate a new one…"
 
-#: shunt/ui/window.py:370
+#: shunt/ui/window.py:423
 msgid "Conexões ativas…"
 msgstr "Active connections…"
 
-#: shunt/ui/window.py:371
+#: shunt/ui/window.py:424
 msgid "Log de erros…"
 msgstr "Error log…"
 
-#: shunt/ui/window.py:372
+#: shunt/ui/window.py:425
 msgid "Endereços desta máquina…"
 msgstr "Addresses of this machine…"
 
-#: shunt/ui/window.py:378
+#: shunt/ui/window.py:431
 msgid "Usar como proxy do sistema (GNOME)"
 msgstr "Use as system proxy (GNOME)"
 
-#: shunt/ui/window.py:395
+#: shunt/ui/window.py:448
 msgid "Importar e exportar"
 msgstr "Import and export"
 
-#: shunt/ui/window.py:398
+#: shunt/ui/window.py:451
 msgid "Certificado raiz"
 msgstr "Root certificate"
 
-#: shunt/ui/window.py:399
+#: shunt/ui/window.py:452
 msgid "Diagnóstico"
 msgstr "Diagnostics"
 
-#: shunt/ui/window.py:407
+#: shunt/ui/window.py:460
 msgid "Menu"
 msgstr "Menu"
 
-#: shunt/ui/window.py:419
+#: shunt/ui/window.py:472
 msgid "Ir para a requisição pausada, que espera por você"
 msgstr "Go to the paused request, which is waiting for you"
 
-#: shunt/ui/window.py:429
+#: shunt/ui/window.py:482
 msgid "Pausar nas localizações configuradas"
 msgstr "Pause at the configured locations"
 
-#: shunt/ui/window.py:466
+#: shunt/ui/window.py:519
 #, python-brace-format
 msgid "proxy em {host}:{port}"
 msgstr "proxy on {host}:{port}"
 
-#: shunt/ui/window.py:469
+#: shunt/ui/window.py:522
 #, python-brace-format
 msgid "gravação pausada · {address}"
 msgstr "recording paused · {address}"
 
-#: shunt/ui/window.py:486
+#: shunt/ui/window.py:540
 msgid "Continuar"
 msgstr "Continue"
 
-#: shunt/ui/window.py:488
+#: shunt/ui/window.py:542
 msgid "Aplica a edição e libera o flow pausado"
 msgstr "Applies the edit and releases the paused flow"
 
-#: shunt/ui/window.py:491
+#: shunt/ui/window.py:545
 msgid "Descartar"
 msgstr "Discard"
 
-#: shunt/ui/window.py:494
+#: shunt/ui/window.py:548
 msgid "Sem editar"
 msgstr "Without edits"
 
-#: shunt/ui/window.py:494
+#: shunt/ui/window.py:548
 msgid "Libera o flow pausado ignorando as edições"
 msgstr "Releases the paused flow ignoring the edits"
 
-#: shunt/ui/window.py:498
+#: shunt/ui/window.py:552
 msgid "Envia a requisição como está no editor"
 msgstr "Sends the request as it is in the editor"
 
-#: shunt/ui/window.py:525
+#: shunt/ui/window.py:586
 msgid "Mais ações"
 msgstr "More actions"
 
-#: shunt/ui/window.py:579
+#: shunt/ui/window.py:714
 msgid "Endereço do proxy copiado"
 msgstr "Proxy address copied"
 
-#: shunt/ui/window.py:593
+#: shunt/ui/window.py:731
 #, python-brace-format
 msgid "Sessão {number}"
 msgstr "Session {number}"
 
-#: shunt/ui/window.py:613
+#: shunt/ui/window.py:751
 msgid "pausadas"
 msgstr "paused"
 
-#: shunt/ui/window.py:616
+#: shunt/ui/window.py:754
 msgid "1 pausada"
 msgstr "1 paused"
 
-#: shunt/ui/window.py:616
+#: shunt/ui/window.py:754
 #, python-brace-format
 msgid "{paused} pausadas"
 msgstr "{paused} paused"
 
-#: shunt/ui/window.py:667
+#: shunt/ui/window.py:805
 msgid "Pausado — clique para gravar"
 msgstr "Paused — click to record"
 
-#: shunt/ui/window.py:691
+#: shunt/ui/window.py:829
 msgid "1 requisição pausada"
 msgstr "1 paused request"
 
-#: shunt/ui/window.py:693
+#: shunt/ui/window.py:831
 #, python-brace-format
 msgid "{paused} requisições pausadas"
 msgstr "{paused} paused requests"
 
-#: shunt/ui/window.py:696
+#: shunt/ui/window.py:834
 msgid "1 nota"
 msgstr "1 note"
 
-#: shunt/ui/window.py:696
+#: shunt/ui/window.py:834
 #, python-brace-format
 msgid "{notes} notas"
 msgstr "{notes} notes"
 
-#: shunt/ui/window.py:698
+#: shunt/ui/window.py:836
 msgid "Limpar a sessão?"
 msgstr "Clear the session?"
 
-#: shunt/ui/window.py:699
+#: shunt/ui/window.py:837
 #, python-brace-format
 msgid "A sessão tem {join}. Limpar descarta tudo, sem desfazer."
 msgstr "The session has {join}. Clearing discards everything, with no undo."
 
-#: shunt/ui/window.py:700
+#: shunt/ui/window.py:838
 msgid " e "
 msgstr " and "
 
-#: shunt/ui/window.py:704
+#: shunt/ui/window.py:842
 msgid "Limpar"
 msgstr "Clear"
 
-#: shunt/ui/window.py:745
+#: shunt/ui/window.py:883
 #, python-brace-format
 msgid "{count} requisições carregadas de {name}"
 msgstr "{count} requests loaded from {name}"
 
-#: shunt/ui/window.py:759
+#: shunt/ui/window.py:897
 msgid "Nenhuma requisição selecionada"
 msgstr "No request selected"
 
-#: shunt/ui/window.py:767
+#: shunt/ui/window.py:905
 #, python-brace-format
 msgid "{save_session} requisições salvas em {name}"
 msgstr "{save_session} requests saved to {name}"
 
-#: shunt/ui/window.py:821 shunt/ui/window.py:845
+#: shunt/ui/window.py:961 shunt/ui/window.py:985
 #, python-brace-format
 msgid "{len} requisições selecionadas"
 msgstr "{len} requests selected"
 
-#: shunt/ui/window.py:825
+#: shunt/ui/window.py:965
 #, python-brace-format
 msgid "{valor}: nenhuma selecionada"
 msgstr "{valor}: none selected"
 
-#: shunt/ui/window.py:856
+#: shunt/ui/window.py:996
 #, python-brace-format
 msgid "Pausada na {side}"
 msgstr "Paused on the {side}"
 
-#: shunt/ui/window.py:867
+#: shunt/ui/window.py:1007
 #, python-brace-format
 msgid "Falha inesperada: {error}"
 msgstr "Unexpected failure: {error}"
 
-#: shunt/ui/window.py:932
+#: shunt/ui/window.py:1072
 #, python-brace-format
 msgid "Só corpos AMF ou Protobuf com descritor são editáveis aqui: {error}"
 msgstr ""
 "Only AMF bodies or Protobuf with a descriptor can be edited here: {error}"
 
-#: shunt/ui/window.py:970
+#: shunt/ui/window.py:1110
 msgid "Requisição reenviada"
 msgstr "Request resent"
 
-#: shunt/ui/window.py:976
+#: shunt/ui/window.py:1116
 msgid "Nota salva"
 msgstr "Note saved"
 
-#: shunt/ui/window.py:1021
+#: shunt/ui/window.py:1161
 #, python-brace-format
 msgid "Aplicado, mas não foi salvo: {error}"
 msgstr "Applied, but not saved: {error}"
 
-#: shunt/ui/window.py:1043
+#: shunt/ui/window.py:1183
 #, python-brace-format
 msgid "Configurações importadas de {name}"
 msgstr "Settings imported from {name}"
 
-#: shunt/ui/window.py:1050
+#: shunt/ui/window.py:1190
 #, python-brace-format
 msgid "Configurações exportadas para {name}"
 msgstr "Settings exported to {name}"
 
-#: shunt/ui/window.py:1061
+#: shunt/ui/window.py:1201
 msgid "Breakpoint ativo"
 msgstr "Breakpoint on"
 
-#: shunt/ui/window.py:1061
+#: shunt/ui/window.py:1201
 msgid "Breakpoint desligado"
 msgstr "Breakpoint off"
 
-#: shunt/ui/window.py:1068
+#: shunt/ui/window.py:1208
 #, python-brace-format
 msgid "Pausando em: {strip}"
 msgstr "Pausing on: {strip}"
 
-#: shunt/ui/window.py:1080
+#: shunt/ui/window.py:1220
 #, python-brace-format
 msgid "{address} tentou usar o proxy e foi recusado pelo controle de acesso."
 msgstr "{address} tried to use the proxy and was refused by access control."
 
-#: shunt/ui/window.py:1100
+#: shunt/ui/window.py:1240
 #, python-brace-format
 msgid ""
 "{host} recusou o certificado do proxy, então nada dele aparece na lista. "
@@ -2952,35 +3007,35 @@ msgstr ""
 "{host} refused the proxy's certificate, so nothing from it shows in the "
 "list. Install Shunt's CA in the system (once) and restart the browser."
 
-#: shunt/ui/window.py:1111
+#: shunt/ui/window.py:1251
 msgid "Comando copiado: cole num terminal e reinicie o navegador"
 msgstr "Command copied: paste it in a terminal and restart the browser"
 
-#: shunt/ui/window.py:1119
+#: shunt/ui/window.py:1259
 #, python-brace-format
 msgid "Certificado salvo em {name}"
 msgstr "Certificate saved to {name}"
 
-#: shunt/ui/window.py:1127
+#: shunt/ui/window.py:1267
 msgid "Senha do arquivo PKCS#12"
 msgstr "PKCS#12 file password"
 
-#: shunt/ui/window.py:1129
+#: shunt/ui/window.py:1269
 msgid ""
 "O arquivo leva a chave privada do certificado raiz: proteja-o com uma senha."
 msgstr ""
 "The file carries the root certificate's private key: protect it with a "
 "password."
 
-#: shunt/ui/window.py:1151
+#: shunt/ui/window.py:1291
 msgid "Certificado raiz importado; feche e abra o Shunt para usá-lo"
 msgstr "Root certificate imported; close and reopen Shunt to use it"
 
-#: shunt/ui/window.py:1157
+#: shunt/ui/window.py:1297
 msgid "Gerar novo certificado raiz?"
 msgstr "Generate a new root certificate?"
 
-#: shunt/ui/window.py:1159
+#: shunt/ui/window.py:1299
 msgid ""
 "O certificado atual é apagado e outro é criado na próxima vez que o Shunt "
 "abrir. Você terá de instalar o novo no sistema e nos aparelhos."
@@ -2989,23 +3044,23 @@ msgstr ""
 "Shunt opens. You will have to install the new one in the system and on your "
 "devices."
 
-#: shunt/ui/window.py:1164
+#: shunt/ui/window.py:1304
 msgid "Apagar o atual"
 msgstr "Delete the current one"
 
-#: shunt/ui/window.py:1171
+#: shunt/ui/window.py:1311
 msgid "Certificado apagado; feche e abra o Shunt para gerar o novo"
 msgstr "Certificate deleted; close and reopen Shunt to generate the new one"
 
-#: shunt/ui/window.py:1185
+#: shunt/ui/window.py:1325
 msgid "O sistema agora usa o Shunt como proxy"
 msgstr "The system now uses Shunt as its proxy"
 
-#: shunt/ui/window.py:1187
+#: shunt/ui/window.py:1327
 msgid "Proxy do sistema restaurado"
 msgstr "System proxy restored"
 
-#: shunt/ui/window.py:1204
+#: shunt/ui/window.py:1344
 msgid ""
 "\n"
 "\n"
@@ -3017,7 +3072,7 @@ msgstr ""
 "The proxy accepts only this machine. For other devices, start with --listen-"
 "host 0.0.0.0 and allow their IP in Access control."
 
-#: shunt/ui/window.py:1209
+#: shunt/ui/window.py:1349
 msgid ""
 "\n"
 "\n"
@@ -3029,36 +3084,36 @@ msgstr ""
 "On the device, use one of these as the HTTP proxy and open http://mitm.it to "
 "install the certificate."
 
-#: shunt/ui/window.py:1214
+#: shunt/ui/window.py:1354
 msgid "Endereços desta máquina"
 msgstr "Addresses of this machine"
 
-#: shunt/ui/window.py:1214
+#: shunt/ui/window.py:1354
 msgid "Nenhum endereço de rede."
 msgstr "No network address."
 
-#: shunt/ui/window.py:1220
+#: shunt/ui/window.py:1360
 #, python-brace-format
 msgid "Gráfico salvo em {name}"
 msgstr "Chart saved to {name}"
 
-#: shunt/ui/window.py:1227
+#: shunt/ui/window.py:1367
 msgid "Conexões ativas"
 msgstr "Active connections"
 
-#: shunt/ui/window.py:1228
+#: shunt/ui/window.py:1368
 msgid "Nenhuma conexão aberta agora."
 msgstr "No connection open right now."
 
-#: shunt/ui/window.py:1233
+#: shunt/ui/window.py:1373
 msgid "Nenhum aviso ou erro até agora."
 msgstr "No warnings or errors so far."
 
-#: shunt/ui/window.py:1235
+#: shunt/ui/window.py:1375
 msgid "Log de erros"
 msgstr "Error log"
 
-#: shunt/ui/window.py:1236
+#: shunt/ui/window.py:1376
 #, python-brace-format
 msgid ""
 "{entries}\n"
@@ -3069,7 +3124,7 @@ msgstr ""
 "\n"
 "Full log: {log_file}"
 
-#: shunt/ui/window.py:1285
+#: shunt/ui/window.py:1425
 msgid "O arquivo precisa ter a chave privada e o certificado em PEM, juntos."
 msgstr ""
 "The file must have the private key and the certificate in PEM, together."

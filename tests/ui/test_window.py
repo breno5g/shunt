@@ -340,14 +340,15 @@ def test_editing_breakpoints_and_tools(tmp_path: Path) -> None:
         yield
         paused = browser.current()
         assert paused and paused.intercepted and win.resume_button.get_sensitive()
-        assert detail.stack.get_visible_child_name() == "request"
+        assert detail.stack.get_visible_child_name() == "contents"
+        assert detail.focused_side == "request"
         assert len(_Origin.seen) == seen
         detail.request.buffer.set_text(detail.request.text().replace("id=9", "id=editado"))
         win._resume()
         yield
         yield
         assert _Origin.seen[-1] == "/api/x?id=editado"
-        assert detail.stack.get_visible_child_name() == "response"  # pausou também na resposta
+        assert detail.focused_side == "response"  # pausou também na resposta
         win._resume()
         yield
 
@@ -531,6 +532,36 @@ def test_opens_a_session_file_given_at_startup(tmp_path: Path) -> None:
         assert not window_module.settings_store.load(window_module.CONFIG_PATH).throttle.enabled
 
     _drive(reopened, tmp_path, session_file=saved, start_throttling=True)
+
+
+def test_rearranges_at_medium_and_narrow_widths(tmp_path: Path) -> None:
+    origin = _serve()
+
+    def steps(win: Window) -> Iterator[None]:
+        browser = win.browser
+        _get(f"{origin}/um")
+        yield
+        browser.select(next(iter(browser.items)))
+        yield
+        # Média: as origens recolhem, a coluna Tipo sai e a bancada empilha.
+        win._set_layout(True, False)
+        assert browser.split.get_collapsed()
+        assert "Tipo" not in browser.visible_column_titles()
+        assert win.detail.bench.get_orientation() == Gtk.Orientation.VERTICAL
+        assert win.left.get_visible() and win.right.get_visible()
+        # Estreita: lista e detalhe são páginas; Enter abre o detalhe, "‹ Requisições" volta.
+        win._set_layout(True, True)
+        assert win.left.get_visible() and not win.right.get_visible()
+        browser.list.emit("activate", 0)
+        assert win.right.get_visible() and not win.left.get_visible()
+        assert win.back_button.get_visible()
+        win.back_button.emit("clicked")
+        assert win.left.get_visible() and not win.right.get_visible()
+        win._set_layout(False, False)
+        assert "Tipo" in browser.visible_column_titles() and win.right.get_visible()
+        yield
+
+    _drive(steps, tmp_path)
 
 
 class DescribeEmptySessionOwl:

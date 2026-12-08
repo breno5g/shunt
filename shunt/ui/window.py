@@ -22,6 +22,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 from .. import system_proxy  # noqa: E402
 from ..core import paths  # noqa: E402
 from ..core import settings as settings_store  # noqa: E402
+from ..core.headline import headline  # noqa: E402
 from ..core.settings import Settings  # noqa: E402
 from ..i18n import tr  # noqa: E402
 from ..observability import RecentProblems  # noqa: E402
@@ -31,7 +32,7 @@ from .amf_editor import open_amf_editor  # noqa: E402
 from .detail import DetailPanel, MessageEditor  # noqa: E402
 from .dots import Dots  # noqa: E402
 from .flow_actions import FLOW_MENU, ORIGIN_MENU, RULES, FlowActions, build_menu  # noqa: E402
-from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of  # noqa: E402
+from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of, tone_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
 from .owl import Owl  # noqa: E402
 from .profiles_dialog import open_profiles  # noqa: E402
@@ -156,6 +157,17 @@ class EmptyState(Adw.Bin):
         )
 
 
+DETAIL_WIDTH = 600  # o detalhe começa com essa largura; quem cresce e encolhe é a lista
+
+
+def _place_divider(paned: Gtk.Widget, _clock: object) -> bool:
+    """Põe a divisória a DETAIL_WIDTH da direita, uma vez, assim que a janela tem largura."""
+    width = paned.get_width()
+    if width and isinstance(paned, Gtk.Paned):
+        paned.set_position(width - DETAIL_WIDTH)
+    return GLib.SOURCE_CONTINUE if not width else GLib.SOURCE_REMOVE
+
+
 def follow_theme(window: Gtk.Window) -> None:
     """Marca a janela com gt-dark ou gt-light, de onde o style.css tira as cores da família."""
     manager = Adw.StyleManager.get_default()
@@ -228,7 +240,7 @@ class Window(Adw.ApplicationWindow):
         self.tabs = Adw.TabView()
         self.tabs.connect("notify::selected-page", lambda *_: self._on_session_selected())
         self.tabs.connect("close-page", self._on_close_session)
-        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.left = left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         left.append(Adw.TabBar(view=self.tabs))  # some com uma sessão só: menos moldura
         left.append(self.tabs)
 
@@ -247,11 +259,12 @@ class Window(Adw.ApplicationWindow):
         paned = Gtk.Paned(
             start_child=left,
             end_child=self.right,
-            position=900,
+            resize_end_child=False,
             shrink_start_child=False,
             shrink_end_child=False,
             vexpand=True,
         )
+        paned.add_tick_callback(_place_divider)
         layout = Adw.ToolbarView(content=paned)
         layout.add_top_bar(self._build_header())
         self.ca_banner = Adw.Banner(button_label=tr("Copiar comando de instalação"))
@@ -264,19 +277,59 @@ class Window(Adw.ApplicationWindow):
         layout.add_bottom_bar(self._build_bottom())
         self.toasts = Adw.ToastOverlay(child=layout)
         self.set_content(self.toasts)
-        # Janela estreita: a barra de origens recolhe e passa a abrir por cima da lista.
+        # Janela média (abaixo de 1280 px): as origens recolhem e passam a abrir por cima da
+        # lista, a coluna Tipo sai e a bancada empilha. Estreita (abaixo de 1000 px): lista e
+        # detalhe viram páginas, com "‹ Requisições" para voltar.
         self.narrow = False
+        self.paged = False
+        self.page = "list"
         self.set_size_request(900, 560)
-        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1100sp"))
-        narrow.connect("apply", lambda _breakpoint: self._set_narrow(True))
-        narrow.connect("unapply", lambda _breakpoint: self._set_narrow(False))
-        self.add_breakpoint(narrow)
+        for condition, paged in (("max-width: 1280sp", False), ("max-width: 1000sp", True)):
+            breakpoint = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(condition))
+            breakpoint.connect("apply", lambda _b, paged=paged: self._set_layout(True, paged))
+            breakpoint.connect("unapply", lambda _b: self._set_layout(False, False))
+            self.add_breakpoint(breakpoint)
 
-    def _set_narrow(self, narrow: bool) -> None:
-        self.narrow = narrow
+    def _set_layout(self, narrow: bool, paged: bool) -> None:
+        self.narrow, self.paged = narrow, paged
         for browser in self.sessions.values():
-            browser.split.set_collapsed(narrow)
-            browser.split.set_show_sidebar(not narrow)
+            self._fit(browser)
+        vertical = Gtk.Orientation.VERTICAL if narrow else Gtk.Orientation.HORIZONTAL
+        self.detail.bench.set_orientation(vertical)
+        self._show_page("list")
+
+    def _fit(self, browser: FlowBrowser) -> None:
+        browser.split.set_collapsed(self.narrow)
+        browser.split.set_show_sidebar(not self.narrow)
+        browser.set_compact(self.narrow)
+
+    def _show_page(self, page: str = "") -> None:
+        """Na janela estreita, só a lista ou só o detalhe; nas outras, os dois lado a lado.
+
+        Sem requisições o detalhe some: o estado vazio ocupa a janela.
+        """
+        self.page = page or self.page
+        has_rows = bool(self.tabs.get_selected_page() and self.browser.items)
+        detail_page = self.paged and self.page == "detail" and has_rows
+        self.left.set_visible(not detail_page)
+        self.right.set_visible(has_rows and (detail_page or not self.paged))
+        self.back_button.set_visible(detail_page)
+
+    def _back_to_list(self) -> None:
+        self._show_page("list")
+        self.browser.list.grab_focus()
+
+    def _open_detail(self) -> None:
+        if self.paged and self.browser.current():
+            self._show_page("detail")
+
+    def _on_list_click(self, rows: Gtk.Widget, x: float, y: float) -> None:
+        """Na janela estreita, um clique numa linha (não no cabeçalho) abre o detalhe."""
+        widget = rows.pick(x, y, Gtk.PickFlags.DEFAULT) if self.paged else None
+        while widget is not None and widget.get_css_name() != "row":
+            widget = widget.get_parent()
+        if widget is not None:  # depois que a lista tiver selecionado a linha clicada
+            GLib.idle_add(lambda: self._open_detail() or GLib.SOURCE_REMOVE)
 
     def _action(self, name: str, handler: Callable[[], None]) -> Gio.SimpleAction:
         action = Gio.SimpleAction.new(name, None)
@@ -479,6 +532,7 @@ class Window(Adw.ApplicationWindow):
             if flow_id:
                 self._show_session(number)
                 self.sessions[number].select(flow_id)
+                self._open_detail()
                 return
 
     def _build_flow_bar(self) -> Gtk.Widget:
@@ -517,8 +571,15 @@ class Window(Adw.ApplicationWindow):
         self.flow_title = Gtk.Label(
             xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.MIDDLE, css_classes=["heading"]
         )
-        title = Gtk.Box(spacing=6, margin_top=6, margin_start=6, margin_end=6)
+        title = Gtk.Box(spacing=6, margin_top=12, margin_start=12, margin_end=12)
+        self.back_button = Gtk.Button(
+            child=Adw.ButtonContent(icon_name="go-previous-symbolic", label=tr("Requisições")),
+            visible=False,
+            css_classes=["flat"],
+        )
+        self.back_button.connect("clicked", lambda _b: self._back_to_list())
         for widget in (
+            self.back_button,
             self.flow_status,
             self.flow_title,
             Gtk.MenuButton(
@@ -534,13 +595,87 @@ class Window(Adw.ApplicationWindow):
         self.paused_bar.pack_start(self.paused_label)
         for button in (self.resume_button, self.release_button, self.kill_button):
             self.paused_bar.pack_end(button)
-        # Segunda linha: as abas, que rolam de lado em vez de alargar a janela.
-        self.detail.tabs.set_margin_start(6)
-        self.detail.tabs.set_margin_end(6)
+        # Segunda linha: o que aconteceu em palavras, com o tempo e o tamanho em pontos.
+        self.headline = self._build_headline()
+        # Terceira linha: as abas, que rolam de lado em vez de alargar a janela.
+        self.detail.tabs.set_margin_start(12)
+        self.detail.tabs.set_margin_end(12)
+        self.detail.tabs.set_margin_top(6)
         bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
         bar.append(title)
+        bar.append(self.headline)
         bar.append(self.detail.tabs)
         return bar
+
+    def _build_headline(self) -> Gtk.Widget:
+        self.headline_lead = Gtk.Label(css_classes=["gt-display", "gt-headline"])
+        self.headline_emphasis = Gtk.Label(css_classes=["gt-display", "gt-headline", "gt-emphasis"])
+        self.headline_sentence = Gtk.Label(
+            xalign=0,
+            wrap=True,
+            natural_wrap_mode=Gtk.NaturalWrapMode.WORD,
+            css_classes=["gt-secondary"],
+        )
+        self.headline_time, self.headline_time_unit = (
+            Dots(18),
+            Gtk.Label(css_classes=["gt-secondary"]),
+        )
+        self.headline_size, self.headline_size_unit = (
+            Dots(18),
+            Gtk.Label(css_classes=["gt-secondary"]),
+        )
+        words = Gtk.Box(spacing=8, valign=Gtk.Align.END)
+        words.append(self.headline_lead)
+        words.append(self.headline_emphasis)
+        metrics = Gtk.Box(spacing=16, halign=Gtk.Align.END, valign=Gtk.Align.END, hexpand=True)
+        self.headline_metrics: list[Gtk.Box] = []
+        for value, unit in (
+            (self.headline_time, self.headline_time_unit),
+            (self.headline_size, self.headline_size_unit),
+        ):
+            metric = Gtk.Box(spacing=4, valign=Gtk.Align.END)
+            metric.append(value)
+            metric.append(unit)
+            metrics.append(metric)
+            self.headline_metrics.append(metric)
+        top = Gtk.Box(spacing=12)
+        top.append(words)
+        top.append(metrics)
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=2,
+            margin_start=12,
+            margin_end=12,
+            margin_top=6,
+        )
+        box.append(top)
+        box.append(self.headline_sentence)
+        return box
+
+    def _show_headline(self, row: FlowRow) -> None:
+        words = headline(row.status, row.intercepted)
+        self.headline_lead.set_label(words.lead)
+        self.headline_lead.set_visible(bool(words.lead))
+        self.headline_emphasis.set_label(words.emphasis)
+        tone = tone_of(row)
+        self.headline_emphasis.set_css_classes(
+            ["gt-display", "gt-headline", "gt-emphasis", *([tone] if tone else [])]
+        )
+        self.headline_sentence.set_label(words.sentence)
+        self.headline_sentence.set_visible(bool(words.sentence))
+        time_metric, size_metric = self.headline_metrics
+        time_metric.set_visible(row.duration_ms is not None)
+        if row.duration_ms is not None:
+            seconds = row.duration_ms >= 1000
+            value = f"{row.duration_ms / 1000:.1f}" if seconds else str(row.duration_ms)
+            self.headline_time.set_property("text", value)
+            self.headline_time_unit.set_label("s" if seconds else "ms")
+        size_metric.set_visible(row.size > 0)
+        if row.size:
+            # GLib.format_size dá "1,8 kB": o número em pontos, a unidade em texto.
+            number, _space, unit = GLib.format_size(row.size).replace("\u00a0", " ").rpartition(" ")
+            self.headline_size.set_property("text", number)
+            self.headline_size_unit.set_label(unit)
 
     def _build_bottom(self) -> Gtk.Widget:
         # O rodapé só existe enquanto há um problema a mostrar: o caminho da CA está no
@@ -585,8 +720,11 @@ class Window(Adw.ApplicationWindow):
         browser = FlowBrowser(
             self.refresh_detail, self._set_engine_filter, empty, self.flow_menu, self.origin_menu
         )
-        browser.split.set_collapsed(self.narrow)
-        browser.split.set_show_sidebar(not self.narrow)
+        self._fit(browser)
+        click = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        click.connect("released", lambda _g, _n, x, y: self._on_list_click(browser.list, x, y))
+        browser.list.add_controller(click)
+        browser.list.connect("activate", lambda *_: self._open_detail())  # Enter ou clique duplo
         browser.has_focus_rules = bool(self.settings.view.focused)
         self._configure_columns(browser)
         self.sessions[number] = browser
@@ -606,8 +744,8 @@ class Window(Adw.ApplicationWindow):
         self._show_session_state()
 
     def _show_session_state(self) -> None:
-        """Sem requisições o detalhe some (o estado vazio ocupa a janela); e conta as pausadas."""
-        self.right.set_visible(bool(self.browser.items))
+        """Mostra ou esconde o detalhe (ver _show_page) e conta as pausadas."""
+        self._show_page()
         paused = sum(browser.paused_count() for browser in self.sessions.values())
         self.paused_count.set_property("text", str(paused))
         self.paused_word.set_label(tr("pausada") if paused == 1 else tr("pausadas"))
@@ -812,10 +950,12 @@ class Window(Adw.ApplicationWindow):
         self.replay_button.set_sensitive(bool(row))
         item = browser.items.get(row.id) if row else None
         self.flow_status.set_visible(item is not None)
+        self.headline.set_visible(item is not None)
         if item is not None and row is not None:
             self.flow_status.set_label(item.status)
             self.flow_status.set_css_classes(list(item.pill_classes))
             self.flow_title.set_label(f"{row.method} {row.host.removeprefix('https://')}{row.path}")
+            self._show_headline(row)
         elif len(selected) > 1:
             self.flow_title.set_label(
                 tr("{len} requisições selecionadas").format(len=len(selected))
@@ -851,7 +991,7 @@ class Window(Adw.ApplicationWindow):
         charted = selected if len(selected) > 1 else browser.visible_rows()
         self.detail.chart.set_rows(charted, row.id if row else "")
         if paused and detail:
-            self.detail.stack.set_visible_child_name("response" if detail.response else "request")
+            self.detail.focus_side("response" if detail.response else "request")
             side = tr("resposta") if detail.response else tr("requisição")
             self.paused_label.set_label(tr("Pausada na {side}").format(side=side))
 

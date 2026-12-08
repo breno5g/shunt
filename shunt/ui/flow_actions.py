@@ -455,11 +455,7 @@ class FlowActions:
 
     def decode_base64(self) -> None:
         detail = self.window.detail
-        editor = (
-            detail.response
-            if detail.stack.get_visible_child_name() == "response"
-            else detail.request
-        )
+        editor = detail.active_editor()
         bounds = editor.buffer.get_selection_bounds()
         if not bounds:
             self.window.toast(tr("Selecione o trecho em Base64 no editor"))

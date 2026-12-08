@@ -47,6 +47,7 @@ from shunt.ui.window import Window  # noqa: E402
 # número · estado → o que a prancha mostra (a ordem é a do catálogo de estados)
 STATES = {
     "padrao": "1.1 · Janela principal · padrão: tráfego misto, uma requisição aberta",
+    "conteudo": "1.1 · Janela principal · a bancada: requisição e resposta lado a lado",
     "vazio": "1.1 · Janela principal · vazio, primeira vez",
     "vazio-pausado": "1.1 · Janela principal · vazio com a gravação pausada",
     "sem-resultado": "1.1 · Janela principal · filtro sem resultado",
@@ -61,7 +62,9 @@ STATES = {
     "menu-requisicao": "1.1 · Janela principal · clique direito numa requisição",
     "menu-origem": "1.1 · Janela principal · clique direito numa origem",
     "limpar": "1.1 · Janela principal · confirmação ao limpar",
+    "media": "1.1 · Janela principal · janela média (1180): origens recolhidas, bancada empilhada",
     "estreita": "1.1 · Janela principal · janela no tamanho mínimo (900 × 560)",
+    "estreita-detalhe": "1.1 · Janela principal · janela mínima com uma requisição aberta",
     "configuracoes": "2.1 · Configurações · página simples (Proxy)",
     "configuracoes-listas": "2.1 · Configurações · página com listas (Rewrite)",
     "configuracoes-erro": "2.1 · Configurações · valor recusado ao aplicar",
@@ -173,7 +176,7 @@ def seed(window: Window, state: str) -> None:
     browser.selection.unselect_all()
     if state == "vazio-pausado":
         window.record_button.set_active(False)
-    elif state in ("padrao", "estreita"):
+    elif state in ("padrao", "estreita", "conteudo", "media", "estreita-detalhe"):
         browser.select(OPENED)
     elif state == "origem":
         browser.select("6")
@@ -207,6 +210,10 @@ def seed(window: Window, state: str) -> None:
         window.breakpoint_filter.popup()
     window.refresh_detail()
     window._show_session_state()
+    if state in ("conteudo", "media", "estreita-detalhe"):
+        window.detail.stack.set_visible_child_name("contents")
+    if state == "estreita-detalhe":
+        window._open_detail()
     if STATES[state].startswith("2."):
         open_dialog(window, state)
 
@@ -284,7 +291,8 @@ def show(state: str, shot: Path | None) -> None:
                 "dark", manager.get_dark(), "hc", manager.get_high_contrast(), sys.argv, flush=True
             )
         window.set_title(STATES[state])
-        window.set_default_size(*((900, 560) if state == "estreita" else (1500, 850)))
+        sizes = {"estreita": (900, 560), "estreita-detalhe": (900, 560), "media": (1180, 850)}
+        window.set_default_size(*sizes.get(state, (1500, 850)))
         window.present()
         GLib.timeout_add(600, lambda: seed(window, state) or GLib.SOURCE_REMOVE)
         if shot is not None:

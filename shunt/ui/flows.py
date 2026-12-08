@@ -361,6 +361,8 @@ COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], str, str], ...] = (
     (N_("Início"), "started", lambda row: row.started, "00:00:00.000", "number"),
     (N_("Notas"), "notes", lambda row: row.notes, tr("uma nota de algumas palavras"), ""),
 )
+HOST_COLUMN = next(i for i, column in enumerate(COLUMNS) if column[1] == "host")
+TYPE_COLUMN = next(i for i, column in enumerate(COLUMNS) if column[1] == "content_type")
 
 
 def _as_text(_binding: GObject.Binding, value: int) -> str:
@@ -448,6 +450,7 @@ class FlowBrowser(Gtk.Box):
         self._follow_queued = False
         self._tree_refilter_queued = False
         self._hidden_columns: tuple[str, ...] = ()
+        self._compact = False
         self._leaves: dict[str, Node] = {}
         self._root = Node("")
 
@@ -640,7 +643,7 @@ class FlowBrowser(Gtk.Box):
             checks[key].connect("toggled", on_toggled)
             chooser.append(checks[key])
         self.columns_button.set_popover(Gtk.Popover(child=chooser))
-        self._show_host_column()
+        self._show_situational_columns()
 
     def _size_columns(self) -> None:
         """Largura das colunas curtas: o texto de exemplo (ou o título) na fonte em uso."""
@@ -665,13 +668,23 @@ class FlowBrowser(Gtk.Box):
             if isinstance(column, Gtk.ColumnViewColumn) and column.get_visible()
         ]
 
-    def _show_host_column(self) -> None:
-        """Com uma origem escolhida o host é o mesmo em toda linha: a coluna só ocuparia espaço."""
+    def set_compact(self, compact: bool) -> None:
+        """Janela média (abaixo de 1280 px): a coluna Tipo sai; o tipo segue na Visão geral."""
+        self._compact = compact
+        self._show_situational_columns()
+
+    def _show_situational_columns(self) -> None:
+        """Colunas que dependem do momento, sempre dentro das que o usuário deixou à vista.
+
+        Com uma origem escolhida o host é o mesmo em toda linha: a coluna só ocuparia espaço.
+        """
         origin = self.selected_node()
         many_hosts = origin is None or (origin.parent is self._root and origin.name == OTHER_HOSTS)
-        column = self.list.get_columns().get_item(2)
-        if isinstance(column, Gtk.ColumnViewColumn):
-            column.set_visible(many_hosts and "Host" not in self._hidden_columns)
+        columns = self.list.get_columns()
+        for position, shown in ((HOST_COLUMN, many_hosts), (TYPE_COLUMN, not self._compact)):
+            column = columns.get_item(position)
+            if isinstance(column, Gtk.ColumnViewColumn):
+                column.set_visible(shown and column.get_id() not in self._hidden_columns)
 
     def set_loading(self, message: str) -> None:
         """Mostra `message` com um indicador de espera no lugar da lista; "" volta ao normal."""
@@ -910,7 +923,7 @@ class FlowBrowser(Gtk.Box):
         else:
             self.all_origins.unselect_all()
         self.filter.changed(Gtk.FilterChange.DIFFERENT)
-        self._show_host_column()
+        self._show_situational_columns()
         self._show_page()
         self._on_selection()
 
