@@ -184,3 +184,8 @@ menubutton.alf-on > button {
 button.alf-tool:checked:hover {
   background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
 }
+
+/* The family owl in the empty session: 4 × its 16 px, whole pixels (Adwaita's status page icon is 128 px). */
+statuspage.owl-page > scrolledwindow > viewport > box > clamp > box > .icon {
+  -gtk-icon-size: 64px;
+}

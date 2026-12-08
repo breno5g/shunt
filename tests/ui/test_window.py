@@ -533,6 +533,22 @@ def test_opens_a_session_file_given_at_startup(tmp_path: Path) -> None:
     _drive(reopened, tmp_path, session_file=saved, start_throttling=True)
 
 
+class DescribeEmptySessionOwl:
+    def test_is_awake_while_recording_and_asleep_while_paused(self) -> None:
+        empty = window_module.EmptyState(
+            "127.0.0.1:8888", lambda: None, lambda: None, lambda: None, False
+        )
+        try:
+            assert empty.owl.mood == "idle"
+            empty.set_recording(False)
+            assert empty.owl.mood == "nap"
+            empty.set_recording(True)
+            assert empty.owl.mood == "idle"
+            assert empty.page.get_paintable() is empty.owl
+        finally:
+            empty.owl.stop()
+
+
 class DescribeInstallRootCertificate:
     PEM = "-----BEGIN PRIVATE KEY-----\nk\n-----END PRIVATE KEY-----\n" + (
         "-----BEGIN CERTIFICATE-----\nc\n-----END CERTIFICATE-----\n"

@@ -32,6 +32,7 @@ from .detail import DetailPanel, MessageEditor  # noqa: E402
 from .flow_actions import FLOW_MENU, ORIGIN_MENU, RULES, FlowActions, build_menu  # noqa: E402
 from .flows import ALL_ORIGINS, EMPTY_TITLE, FlowBrowser, summary_of  # noqa: E402
 from .forms import form_dialog, scrolled, text_view  # noqa: E402
+from .owl import Owl  # noqa: E402
 from .profiles_dialog import open_profiles  # noqa: E402
 from .settings_dialog import open_settings  # noqa: E402
 
@@ -81,6 +82,23 @@ def use_app_icons() -> str:
     return f"{APP_ICON}-symbolic"
 
 
+def _label_icon(page: Adw.StatusPage, label: str) -> None:
+    """Names the status page's icon for screen readers (Adw keeps the Gtk.Image to itself)."""
+    # shortcut: walks AdwStatusPage's private children to its ".icon" image;
+    # recheck when libadwaita changes it.
+    child = page.get_first_child()
+    stack = [child] if child else []
+    while stack:
+        widget = stack.pop()
+        if isinstance(widget, Gtk.Image) and widget.has_css_class("icon"):
+            widget.update_property([Gtk.AccessibleProperty.LABEL], [label])
+            return
+        sub = widget.get_first_child()
+        while sub:
+            stack.append(sub)
+            sub = sub.get_next_sibling()
+
+
 class EmptyState(Adw.Bin):
     """Sessão sem requisições: para onde apontar o cliente e o que falta para ver HTTPS."""
 
@@ -109,7 +127,13 @@ class EmptyState(Adw.Bin):
         for button in buttons:
             button.add_css_class("pill")
             actions.append(button)
-        self.page = Adw.StatusPage(icon_name=use_app_icons(), child=actions)
+        # The family owl takes the status page's icon place: awake while waiting,
+        # asleep while paused.
+        self.owl = Owl()
+        self.page = Adw.StatusPage(paintable=self.owl, child=actions)
+        self.page.add_css_class("owl-page")
+        self.page.connect("map", lambda _w: self.owl.play())
+        self.page.connect("unmap", lambda _w: self.owl.stop())
         self.set_child(self.page)
         self.set_recording(True)
 
@@ -119,6 +143,8 @@ class EmptyState(Adw.Bin):
         for button, primary in ((self.resume, not recording), (self.copy_address, recording)):
             (button.add_css_class if primary else button.remove_css_class)("suggested-action")
         self.page.set_title(EMPTY_TITLE if recording else tr("Gravação pausada"))
+        self.owl.set_mood("idle" if recording else "nap")
+        _label_icon(self.page, tr("Coruja, acordada") if recording else tr("Coruja, cochilando"))
         self.page.set_description(
             tr(
                 "Aponte o navegador ou o app para o proxy em {address}.\nPara ver "
