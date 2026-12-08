@@ -1,8 +1,8 @@
 """A régua de tempo da Visão geral: as fases de uma requisição numa barra, com marcas embaixo
 e uma legenda com o nome e a duração de cada fase.
 
-As fases são cinzas da cor do texto; a espera (o servidor pensando) vai em jade, que é o que
-quem depura costuma procurar.
+As fases são cinzas da cor do texto; a espera (o servidor pensando), que é o que quem depura
+costuma procurar, vai na cor cheia.
 """
 
 from __future__ import annotations
@@ -30,19 +30,17 @@ BAR_HEIGHT, TICK_GAP, MAJOR_TICK, MINOR_TICK = 10, 4, 8, 5
 TICKS = 20  # vinte intervalos; uma marca maior a cada cinco
 
 
-def _opacity(position: int, key: str) -> float | None:
-    """None para a espera (vai em jade); para as outras, um cinza diferente da vizinha."""
-    return None if key == "wait" else GREYS[position % len(GREYS)]
+def _opacity(position: int, key: str) -> float:
+    """A espera (o servidor pensando) vai na cor cheia do texto, a mais forte da régua; as
+    outras, num cinza diferente da vizinha. Sem jade: ele fica para o que pede você."""
+    return 1.0 if key == "wait" else GREYS[position % len(GREYS)]
 
 
 class TimingRuler(Gtk.Box):
     def __init__(self) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.phases: tuple[TimingPhase, ...] = ()
-        # A classe accent dá à barra a cor jade; o cinza vem da cor do texto da régua.
-        self.bar = Gtk.DrawingArea(
-            content_height=BAR_HEIGHT + TICK_GAP + MAJOR_TICK, css_classes=["accent"]
-        )
+        self.bar = Gtk.DrawingArea(content_height=BAR_HEIGHT + TICK_GAP + MAJOR_TICK)
         self.bar.set_draw_func(self._draw_bar)
         self.legend = Gtk.FlowBox(
             selection_mode=Gtk.SelectionMode.NONE,
@@ -58,9 +56,7 @@ class TimingRuler(Gtk.Box):
         self.phases = phases
         self.legend.remove_all()
         for position, (key, start, end) in enumerate(phases):
-            swatch = Gtk.DrawingArea(
-                content_width=8, content_height=8, valign=Gtk.Align.CENTER, css_classes=["accent"]
-            )
+            swatch = Gtk.DrawingArea(content_width=8, content_height=8, valign=Gtk.Align.CENTER)
             opacity = _opacity(position, key)
             swatch.set_draw_func(
                 lambda area, cr, w, h, opacity=opacity: self._fill(area, cr, 0, w, h, opacity)
@@ -87,11 +83,10 @@ class TimingRuler(Gtk.Box):
         x: float,
         width: float,
         height: float,
-        opacity: float | None,
+        opacity: float,
     ) -> None:
-        color = area.get_color() if opacity is None else self.get_color()
-        alpha = color.alpha if opacity is None else color.alpha * opacity
-        cr.set_source_rgba(color.red, color.green, color.blue, alpha)
+        color = self.get_color()
+        cr.set_source_rgba(color.red, color.green, color.blue, color.alpha * opacity)
         cr.rectangle(x, 0, width, height)
         cr.fill()
 

@@ -10,7 +10,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from ..core import http_text  # noqa: E402
 from ..core.amf import amf_tree  # noqa: E402
@@ -149,6 +150,11 @@ class PropertySheet(Gtk.Grid):
             self.attach(value, 1 if labelled else 0, row, 1 if labelled else 2, 1)
 
 
+# A message editor's tabs and its "⋮" all fit from this width (five tabs, in Portuguese too);
+# below it, the tabs past the first two move into the menu.
+TABS_FIT = 470
+
+
 def compact_tabs(stack: Gtk.Stack) -> tuple[Gtk.StackSwitcher, Gtk.ScrolledWindow]:
     """Abas da largura do próprio texto, que rolam de lado em vez de alargar o painel.
 
@@ -180,6 +186,8 @@ class MessageEditor(Gtk.Box):
         """Corpo binário editado: vai no lugar do original ao continuar ou reenviar."""
         self._parts = {name: (read, write) for name, _, read, write in parts}
         self._tables: dict[str, PairTable] = {}
+        self.moved_tabs: list[Gtk.Button] = []
+        """The menu's entries for the tabs that don't fit a narrow card (see _overflow_tabs)."""
         self.view = text_view()
         self.buffer = self.view.get_buffer()
         self.stack = Gtk.Stack()
@@ -204,8 +212,9 @@ class MessageEditor(Gtk.Box):
             button.connect("clicked", handler)
             button.connect("clicked", lambda _b: menu.popdown())
             tools.append(button)
+        switcher, strip = compact_tabs(self.stack)
         bar = Gtk.Box(spacing=8, margin_start=6, margin_end=6)
-        bar.append(compact_tabs(self.stack)[1])
+        bar.append(strip)
         bar.append(
             Gtk.MenuButton(
                 icon_name="view-more-symbolic",
@@ -214,8 +223,43 @@ class MessageEditor(Gtk.Box):
                 tooltip_text=tr("Ferramentas do corpo"),
             )
         )
-        self.append(bar)
+        self.append(self._overflow_tabs(bar, switcher, tools, menu, parts))
         self.append(self.stack)
+
+    def _overflow_tabs(
+        self,
+        bar: Gtk.Widget,
+        switcher: Gtk.StackSwitcher,
+        tools: Gtk.Box,
+        menu: Gtk.Popover,
+        parts: tuple[tuple[str, str, PartReader, PartWriter], ...],
+    ) -> Adw.BreakpointBin:
+        """Num card estreito (a bancada lado a lado), as abas além das duas primeiras vão para
+        o menu "⋮": na faixa, a última ficava cortada pela metade, sem sinal de que havia mais."""
+        narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"max-width: {TABS_FIT}sp"))
+        tabs: list[Gtk.Widget] = []
+        child = switcher.get_first_child()
+        while child is not None:
+            tabs.append(child)
+            child = child.get_next_sibling()
+        moved = [(name, title) for name, title, _, _ in parts][1:]  # Raw and the first part stay
+        anchor: Gtk.Widget | None = None  # inserting after None puts it first in the menu
+        for tab, (name, title) in zip(tabs[2:], moved, strict=True):
+            item = Gtk.Button(label=title, css_classes=["flat"], visible=False)
+            self.moved_tabs.append(item)
+            item.connect("clicked", lambda _b, name=name: self.stack.set_visible_child_name(name))
+            item.connect("clicked", lambda _b: menu.popdown())
+            tools.insert_child_after(item, anchor)
+            anchor = item
+            narrow.add_setter(tab, "visible", False)
+            narrow.add_setter(item, "visible", True)
+        if anchor is not None:
+            separator = Gtk.Separator(visible=False)
+            tools.insert_child_after(separator, anchor)
+            narrow.add_setter(separator, "visible", True)
+        fits = Adw.BreakpointBin(child=bar, width_request=120, height_request=34)
+        fits.add_breakpoint(narrow)
+        return fits
 
     def text(self) -> str:
         return self.buffer.props.text

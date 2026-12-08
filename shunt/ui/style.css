@@ -30,10 +30,12 @@ windowtitle .title {
 }
 
 window.gt-dark > * {
-  --gt-jade: #36c48f;
-  --accent-bg-color: #36c48f;
-  --accent-fg-color: #032015;
-  --accent-color: #36c48f;
+  --gt-jade: #1fae78;
+  /* A ação principal é tinta (quase branca), como no papel é quase preta: o jade fica para o
+     que pede você (pausada) e para a gravação. */
+  --accent-bg-color: #f2f1ee;
+  --accent-fg-color: #101113;
+  --accent-color: #1fae78;
   --window-bg-color: #101113;
   --window-fg-color: #f2f1ee;
   --view-bg-color: #101113;
@@ -58,13 +60,12 @@ window.gt-dark > * {
 }
 
 /* No papel a ação principal é quase preta (jade sob texto claro não passa de 4,5:1) e o jade
-   fica como texto e nos tons. O jade-texto é um pouco mais escuro que o da família (#0f7a54):
-   sobre os fundos tingidos de jade (pílula de pausada, ferramenta ligada) ele ficava em 4,2:1. */
+   fica como texto e nos tons: o gem jade da família (#118a5c, texto #0b6e49). */
 window.gt-light > * {
-  --gt-jade: #1fa774;
+  --gt-jade: #118a5c;
   --accent-bg-color: #161616;
   --accent-fg-color: #f6f4ef;
-  --accent-color: #0c6e4c;
+  --accent-color: #0b6e49;
   --window-bg-color: #f6f4ef;
   --window-fg-color: #161616;
   --view-bg-color: #f6f4ef;
@@ -146,11 +147,12 @@ window > * {
   opacity: var(--gt-secondary-opacity);
 }
 
-/* Pílula de status. Só informa; não é clicável. O tom vem de flows.tone_of. */
+/* Pílula de status. Só informa; não é clicável. O tom vem de flows.tone_of. O que correu bem
+   (1xx, 2xx, 3xx) fica em texto, sem caixa: só o que foge do esperado ganha a pílula. */
 .gt-pill {
   padding: 1px 6px;
   border-radius: var(--gt-radius-tag);
-  background-color: var(--gt-tone-neutral-bg);
+  background-color: transparent;
   color: var(--gt-tone-neutral-fg);
   font-feature-settings: "tnum";
 }
@@ -178,15 +180,16 @@ columnview.gt-flows > listview > row > cell > * {
   padding: 2px 6px;
 }
 
-/* A seleção usa --accent-color, que o libadwaita clareia no tema escuro: com
-   --accent-bg-color (o padrão dele) a linha selecionada quase some no fundo escuro. */
+/* A seleção é neutra, na cor do texto: em jade ela se confundia com a faixa de pausada, e
+   somada a uma marcação amarela virava oliva. 16% aparece no fundo escuro, que era o problema
+   do padrão do libadwaita. */
 .gt-flows row:selected {
-  background-color: color-mix(in srgb, var(--accent-color) 24%, transparent);
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
 }
-/* E uma borda jade, que as faixas de pausada e de erro (logo abaixo, mesma especificidade)
-   ainda cobrem: o que pede atenção continua à vista na linha escolhida. */
+/* E uma borda na cor do texto, que as faixas de pausada e de erro (logo abaixo, mesma
+   especificidade) ainda cobrem: o que pede atenção continua à vista na linha escolhida. */
 columnview.gt-flows > listview > row:selected > cell:first-child > * {
-  box-shadow: inset var(--gt-stripe-width) 0 var(--gt-jade);
+  box-shadow: inset var(--gt-stripe-width) 0 currentColor;
 }
 
 /* Faixa na borda inicial: o app espera por você (pausada) ou a conexão falhou. Na lista,
@@ -260,15 +263,17 @@ stackswitcher.gt-tabs > button.text-button:checked {
 }
 
 /* Alternador de ferramenta (gravar, Throttle, Breakpoints, SSL, Só em foco): plano quando
-   desligado e na cor da marca quando ligado, para o estado ser lido de relance. */
+   desligado e preenchido em neutro quando ligado, para o estado ser lido de relance sem gastar
+   o jade, que fica para a pausada e para a gravação (o ponto do botão de gravar). */
 button.gt-tool:checked,
 menubutton.gt-on > button {
-  /* Fundo a 12%: com mais, o texto na cor da marca fica abaixo de 4,5:1 no tema claro. */
-  background-color: color-mix(in srgb, var(--gt-jade) 12%, transparent);
-  color: var(--accent-color);
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
 }
 button.gt-tool:checked:hover {
-  background-color: color-mix(in srgb, var(--gt-jade) 18%, transparent);
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+button.gt-record:checked {
+  color: var(--accent-color);
 }
 
 /* The family owl in the empty session: 4 × its 16 px, whole pixels (Adwaita's status page icon is 128 px). */
@@ -276,22 +281,11 @@ statuspage.owl-page > scrolledwindow > viewport > box > clamp > box > .icon {
   -gtk-icon-size: 64px;
 }
 
-/* O título do detalhe em palavras ("Not found"): Newsreader, a última palavra em itálico e na
-   cor do tom da requisição (aviso, erro ou pausada). */
+/* O título do detalhe em palavras ("Not found"): Newsreader roman, na cor do texto. O tom
+   da requisição já está na pílula ao lado do método; o itálico colorido ficou só para o nome
+   de um app, como na família. */
 .gt-headline {
   font-size: 26px;
-}
-.gt-emphasis {
-  font-style: italic;
-}
-.gt-emphasis.attention {
-  color: var(--gt-tone-attention-fg);
-}
-.gt-emphasis.warning {
-  color: var(--gt-tone-warning-fg);
-}
-.gt-emphasis.error {
-  color: var(--gt-tone-error-fg);
 }
 
 /* Rótulo de seção da família (11 px, 600, espaçado; a caixa alta vem do texto: o GTK não tem

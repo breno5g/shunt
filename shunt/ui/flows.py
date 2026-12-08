@@ -87,7 +87,8 @@ class RowItem(GObject.Object):
         self.host = row.host.removeprefix("https://")  # https é o esperado; só o http aparece
         self.path = row.path
         # Só o subtipo ("json", "png"): cabe na coluna; o tipo inteiro está na Visão geral.
-        self.content_type = row.content_type.partition(";")[0].rpartition("/")[2].strip()
+        subtype = row.content_type.partition(";")[0].rpartition("/")[2].strip()
+        self.content_type = SHORT_TYPES.get(subtype, subtype)
         self.size = GLib.format_size(row.size) if row.size else ""
         self.time = "" if row.duration_ms is None else f"{row.duration_ms} ms"
         self.micro_width = micro_width(row.duration_ms)
@@ -373,6 +374,17 @@ def _column(
     )
 
 
+# Subtipos longos encurtados na coluna Tipo, que assim reserva a largura de "binary" e não a de
+# "javascript": o Caminho, que é o que mais identifica uma requisição, ficava com a sobra mínima.
+# O tipo completo segue na Visão geral.
+SHORT_TYPES = {
+    "javascript": "js",
+    "x-javascript": "js",
+    "x-www-form-urlencoded": "form",
+    "octet-stream": "binary",
+    "plain": "text",
+}
+
 # As colunas curtas têm largura inicial fixa (o usuário ainda pode arrastar) para o que
 # sobra ir todo para o Caminho, em vez de ser repartido e truncar tudo um pouco. A largura
 # é a de um texto de exemplo, medida na fonte em uso: em pixels fixos, o texto grande da
@@ -389,7 +401,7 @@ COLUMNS: tuple[tuple[str, str, Callable[[FlowRow], Any], str, str], ...] = (
     (N_("Status"), "status", lambda row: row.status, NATURAL, "pill"),
     (N_("Host"), "host", lambda row: row.host, "api.exemplo.com", ""),
     (N_("Caminho"), "path", lambda row: row.path, EXPAND, ""),
-    (N_("Tipo"), "content_type", lambda row: row.content_type, "javascript", "dim"),
+    (N_("Tipo"), "content_type", lambda row: row.content_type, "binary", "dim"),
     (N_("Tamanho"), "size", lambda row: row.size, "1000 bytes", "number"),
     (N_("Tempo"), "time", lambda row: row.duration_ms or 0, "000000 ms", "timed"),
     (N_("Início"), "started", lambda row: row.started, "00:00:00.000", "number"),
@@ -704,7 +716,7 @@ class FlowBrowser(Gtk.Box):
         self.list.set_model(self.selection)
         self._scroller = Gtk.ScrolledWindow(child=self.list, vexpand=True)
 
-        clear = Gtk.Button(label=tr("Limpar filtro"), halign=Gtk.Align.CENTER, css_classes=["pill"])
+        clear = Gtk.Button(label=tr("Limpar filtro"), halign=Gtk.Align.CENTER)
         clear.connect("clicked", lambda _b: self.clear_filters())
         self.no_match = Adw.StatusPage(
             icon_name="edit-find-symbolic", child=clear, css_classes=["compact"]
