@@ -1,3 +1,5 @@
+<img src="shunt/ui/icons/hicolor/scalable/apps/io.github.shunt.svg" width="96" alt="">
+
 # Shunt
 
 Proxy de depuração HTTP/HTTPS para Linux, com interface GTK4/libadwaita nativa
